@@ -1,0 +1,22 @@
+{
+  "name": "my-shinlapedia-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MyShinLapedia（世界設定作業台）スキーマ契約・プロジェクト検証・テスト用ワークスペース",
+  "scripts": {
+    "validate": "tsx scripts/validate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
