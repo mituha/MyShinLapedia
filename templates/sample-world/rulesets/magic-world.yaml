@@ -1,0 +1,23 @@
+id: magic-world
+name: 魔力・迷宮基本ルールセット
+description: 魔力濃度（mana）と迷宮濃度（dungeon_density）に関する基本的な整合性条件を定義します。
+fields:
+  mana:
+    label: 魔力濃度
+    description: 土地や施設に満ちている自然魔力の強さ。
+    default_level: medium
+  dungeon_density:
+    label: 迷宮濃度
+    description: 迷宮化現象や魔物湧出の活性度。
+    default_level: none
+constraints:
+  - id: magic-academy-needs-mana
+    description: 魔法学園を擁する地名は魔力濃度 medium 以上が必要
+    categories:
+      - 地名
+    required_tags:
+      - 学校
+      - 魔法
+    field: mana
+    min_level: medium
+    message: 魔法教育機関のある地名には魔力濃度 medium 以上が必要です（例外とする場合は canon.status を mystery にしてください）。

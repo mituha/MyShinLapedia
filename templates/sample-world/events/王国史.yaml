@@ -1,0 +1,54 @@
+title: アルカディア王国主要年表
+events:
+  - id: kingdom-founding
+    title: 王国建国
+    time:
+      from:
+        - year: 1
+          calendar: 王国暦
+        - year: 201
+          calendar: 旧帝国暦
+      certainty: exact
+    world: arcadia
+    places:
+      - 王国
+      - 首都
+    summary: 旧帝国からの独立を宣言し、首都を中心に王国が建国された。
+    canon:
+      status: canon
+      pinned: true
+      publishable: true
+
+  - id: old-dungeon-sealed
+    title: 旧ダンジョンの大規模封印
+    time:
+      from:
+        year: 380
+        calendar: 王国暦
+      certainty: circa
+    world: arcadia
+    places:
+      - 旧ダンジョン
+    summary: 暴走しかけた旧ダンジョンに対し、王国魔導団が多重封印陣を展開した。
+    canon:
+      status: canon
+      pinned: true
+      publishable: true
+
+  - id: academy-city-founded
+    title: 魔法学園都市の開校
+    time:
+      from:
+        year: 412
+        calendar: 王国暦
+      certainty: exact
+    world: arcadia
+    places:
+      - 魔法学園都市
+    participants:
+      - 王国
+    summary: 旧ダンジョン封印後に安定した高魔力地帯を活用し、王立の魔法研究・教育都市が開かれた。
+    canon:
+      status: canon
+      pinned: true
+      publishable: true

@@ -1,0 +1,50 @@
+schema_version: "0.1"
+title: サンプル世界：アルカディア
+subtitle: MyShinLapedia 動作確認・配布用サンプルプロジェクト
+description: 王国・首都・魔法学園都市・旧ダンジョンを中心とした小さなファンタジー世界のサンプル設定です。
+author:
+  name: サンプル作者
+  description: MyShinLapedia テンプレート作成用
+default_world: arcadia
+worlds:
+  - id: arcadia
+    name: アルカディア大陸
+    description: 魔力脈が交差する剣と魔法の中世風大陸世界。
+    default_calendar: 王国暦
+    rulesets:
+      - magic-world
+    map:
+      mode: fictional
+      unit: km
+      scale: 1
+  - id: modern
+    name: 現代世界
+    description: 転移者・異界交差の参照先となる現代地球側。
+    default_calendar: 西暦
+    rulesets: []
+    map:
+      mode: osm
+      unit: km
+      scale: 1
+calendars:
+  - id: 王国暦
+    name: 王国暦
+    owner: 王国
+    epoch_offset: 0
+    era_label: 王国暦
+    negative_prefix: 建国前
+    description: アルカディア王国の建国を元年とする標準暦。
+  - id: 旧帝国暦
+    name: 旧帝国暦
+    owner: 帝国
+    epoch_offset: -200
+    era_label: 旧帝国暦
+    negative_prefix: 帝暦前
+    description: 王国独立以前の旧宗主国で用いられていた暦。
+  - id: 西暦
+    name: 西暦
+    owner: modern
+    era_label: 西暦
+    negative_prefix: 紀元前
+    description: 現代世界の暦（アルカディアとの絶対年換算は未定）。
+seed: arcadia-sample-001
