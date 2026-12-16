@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light;
+  --bg-paper: #faf8f3;
+  --bg-header: rgba(250, 248, 243, 0.94);
+  --bg-sidebar: #f4f0e6;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f7f4ec;
+  --bg-subtle: #f1ece0;
+  --bg-code-block: #2b2926;
+  --text-code-block: #f4f1ea;
+  --border-code-block: #2b2926;
+  --text-main: #23211e;
+  --text-muted: #5f5a50;
+  --border-color: #dfd9cc;
+  --border-strong: #23211e;
+  --badge-bg: #23211e;
+  --badge-text: #faf8f3;
+  --accent-link: #24476e;
+  --accent-link-hover: #17314f;
+  --accent-link-underline: rgba(36, 71, 110, 0.35);
+  --accent-crimson: #8b3333;
+  --accent-emerald: #266047;
+  --accent-amber: #8a5a14;
+  --accent-ai-bg: #f6ece6;
+  --accent-ai-border: #d7b7a6;
+  --accent-warn-bg: #fdf6e3;
+  --accent-warn-border: #e0c481;
+  --accent-err-bg: #fceeee;
+  --accent-err-border: #d89a9a;
+  --accent-ok-bg: #eaf5ef;
+  --accent-ok-border: #9ecbb4;
+  --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
+  --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "BIZ UDゴシック", monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-paper: #13161c;
+  --bg-header: rgba(19, 22, 28, 0.95);
+  --bg-sidebar: #171b23;
+  --bg-card: #1b1f27;
+  --bg-card-hover: #222733;
+  --bg-subtle: #1e232d;
+  --bg-code-block: #0d0f14;
+  --text-code-block: #e6e2d8;
+  --border-code-block: #2a303d;
+  --text-main: #e6e2d8;
+  --text-muted: #a4a096;
+  --border-color: #303746;
+  --border-strong: #8d94a3;
+  --badge-bg: #2c3444;
+  --badge-text: #e6e2d8;
+  --accent-link: #7ab3ef;
+  --accent-link-hover: #a3cdf7;
+  --accent-link-underline: rgba(122, 179, 239, 0.42);
+  --accent-crimson: #e08d80;
+  --accent-emerald: #6dc99f;
+  --accent-amber: #e2b45e;
+  --accent-ai-bg: #2b1f21;
+  --accent-ai-border: #6e4449;
+  --accent-warn-bg: #2c2516;
+  --accent-warn-border: #6f5829;
+  --accent-err-bg: #2f1b1d;
+  --accent-err-border: #7a3b41;
+  --accent-ok-bg: #182a23;
+  --accent-ok-border: #336752;
+}

@@ -1,0 +1,197 @@
+import { useEffect, useMemo } from 'react';
+import { Columns2, Eye, FileCode2, RotateCcw, Save } from 'lucide-react';
+import type { WorldConfig } from '@schema';
+import { validateSingleEntryMarkdown } from '../core/entry-service';
+import type { LoadedEntry } from '../core/types';
+import { EntryViewer } from './EntryViewer';
+import type { AppTheme } from './TopBar';
+
+export type EditorViewMode = 'view' | 'split' | 'edit';
+
+interface EntryWorkspaceProps {
+  entry: LoadedEntry;
+  allEntries: LoadedEntry[];
+  worldConfig: WorldConfig | null;
+  theme: AppTheme;
+  mode: EditorViewMode;
+  draftRaw: string;
+  isDirty: boolean;
+  isSaving: boolean;
+  saveStatus: string | null;
+  saveError: string | null;
+  onModeChange: (mode: EditorViewMode) => void;
+  onDraftChange: (nextRaw: string) => void;
+  onSave: () => void;
+  onRevert: () => void;
+  onNavigateEntry: (targetId: string) => void;
+  onCreateMissingEntry: (targetId: string) => void;
+}
+
+export function EntryWorkspace({
+  entry,
+  allEntries,
+  worldConfig,
+  theme,
+  mode,
+  draftRaw,
+  isDirty,
+  isSaving,
+  saveStatus,
+  saveError,
+  onModeChange,
+  onDraftChange,
+  onSave,
+  onRevert,
+  onNavigateEntry,
+  onCreateMissingEntry,
+}: EntryWorkspaceProps) {
+  const liveValidation = useMemo(() => validateSingleEntryMarkdown(draftRaw), [draftRaw]);
+
+  // Ctrl+S / Cmd+S によるクイック保存
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (mode !== 'view' && isDirty) {
+          e.preventDefault();
+          onSave();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mode, isDirty, onSave]);
+
+  const previewEntry = useMemo<LoadedEntry>(() => {
+    if (!isDirty) return entry;
+    return {
+      fileName: liveValidation.targetFileName ?? entry.fileName,
+      id: liveValidation.targetId ?? entry.id,
+      lemma: liveValidation.frontmatter?.lemma ?? entry.lemma,
+      raw: draftRaw,
+      body: liveValidation.body,
+      frontmatter: liveValidation.frontmatter,
+      errors: liveValidation.errors,
+    };
+  }, [draftRaw, entry, isDirty, liveValidation]);
+
+  return (
+    <main className="main-pane">
+      <div className="pane-toolbar">
+        <div className="pane-toolbar-left">
+          <div className="view-tabs" role="group" aria-label="表示モード">
+            <button
+              type="button"
+              className={`view-tab ${mode === 'view' ? 'active' : ''}`}
+              onClick={() => onModeChange('view')}
+            >
+              <Eye size={14} />
+              閲覧
+            </button>
+            <button
+              type="button"
+              className={`view-tab ${mode === 'split' ? 'active' : ''}`}
+              onClick={() => onModeChange('split')}
+            >
+              <Columns2 size={14} />
+              分割
+            </button>
+            <button
+              type="button"
+              className={`view-tab ${mode === 'edit' ? 'active' : ''}`}
+              onClick={() => onModeChange('edit')}
+            >
+              <FileCode2 size={14} />
+              編集
+            </button>
+          </div>
+
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            entries/{entry.fileName}
+          </span>
+
+          {isDirty && <span className="dirty-indicator">● 未保存の変更あり</span>}
+          {!isDirty && saveStatus && <span className="status-toast">{saveStatus}</span>}
+        </div>
+
+        <div className="pane-toolbar-right">
+          {mode !== 'view' && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={!isDirty || isSaving}
+                onClick={onRevert}
+                title="変更を破棄して元に戻す"
+              >
+                <RotateCcw size={14} />
+                戻す
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!isDirty || isSaving}
+                onClick={onSave}
+                title="保存 (Ctrl+S)"
+              >
+                <Save size={14} />
+                {isSaving ? '保存中...' : '保存 (Ctrl+S)'}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {saveError && (
+        <div className="editor-diagnostics" role="alert">
+          <strong>保存エラー:</strong> {saveError}
+        </div>
+      )}
+
+      {mode === 'view' ? (
+        <EntryViewer
+          entry={previewEntry}
+          allEntries={allEntries}
+          worldConfig={worldConfig}
+          theme={theme}
+          onNavigateEntry={onNavigateEntry}
+          onCreateMissingEntry={onCreateMissingEntry}
+        />
+      ) : (
+        <div className="split-container">
+          <div className={`editor-pane ${mode === 'edit' ? 'full' : ''}`}>
+            {!liveValidation.valid && (
+              <div className="editor-diagnostics" role="status">
+                <strong>フロントマター／スキーマ検証エラー（修正して保存してください）</strong>
+                <ul>
+                  {liveValidation.errors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <textarea
+              className="editor-textarea"
+              aria-label="項目 Markdown エディタ"
+              spellCheck={false}
+              value={draftRaw}
+              onChange={(e) => onDraftChange(e.target.value)}
+            />
+          </div>
+
+          {mode === 'split' && (
+            <div className="preview-pane">
+              <EntryViewer
+                entry={previewEntry}
+                allEntries={allEntries}
+                worldConfig={worldConfig}
+                theme={theme}
+                onNavigateEntry={onNavigateEntry}
+                onCreateMissingEntry={onCreateMissingEntry}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

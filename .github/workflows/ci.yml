@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  schema-and-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Typecheck & test schema
+        run: |
+          npm run typecheck
+          npm test
+          npm run validate
+
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Test & build app frontend
+        working-directory: app
+        run: |
+          npm test
+          npm run build
+
+  tauri-rust-check:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo check (src-tauri)
+        run: cargo check --manifest-path app/src-tauri/Cargo.toml
