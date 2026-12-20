@@ -50,6 +50,7 @@ export interface LoadedProject {
 export interface ProjectStorage {
   readonly kind: 'tauri-fs' | 'bundled-sample';
   pickProjectDirectory?(): Promise<string | null>;
+  createProject?(parentDir: string, name: string): Promise<string>;
   loadSnapshot(rootPath: string): Promise<ProjectSnapshotData>;
   writeEntry(rootPath: string, fileName: string, content: string): Promise<void>;
   deleteEntry(rootPath: string, fileName: string): Promise<void>;

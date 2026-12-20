@@ -28,6 +28,42 @@ export async function resolveSampleWorldPathInTauri(): Promise<string | null> {
   }
 }
 
+export async function loadNativeSettings(): Promise<Record<string, unknown> | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<Record<string, unknown>>('load_settings');
+  } catch {
+    return null;
+  }
+}
+
+export async function saveNativeSettings(settings: Record<string, unknown>): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    await invoke('save_settings', { settings });
+  } catch {
+    // 非 Tauri 環境や保存失敗時は localStorage へフォールバック済み
+  }
+}
+
+export async function resetNativeSettings(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    await invoke('reset_settings');
+  } catch {
+    // 無視
+  }
+}
+
+export async function getNativeSettingsPath(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<string>('get_settings_path');
+  } catch {
+    return null;
+  }
+}
+
 export class TauriProjectStorage implements ProjectStorage {
   readonly kind = 'tauri-fs' as const;
 
@@ -41,6 +77,10 @@ export class TauriProjectStorage implements ProjectStorage {
       return selected;
     }
     return null;
+  }
+
+  async createProject(parentDir: string, name: string): Promise<string> {
+    return await invoke<string>('create_world_project', { parentDir, name });
   }
 
   async loadSnapshot(rootPath: string): Promise<ProjectSnapshotData> {
