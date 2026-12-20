@@ -1,10 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import { Columns2, Eye, FileCode2, RotateCcw, Save } from 'lucide-react';
 import type { WorldConfig } from '@schema';
+import { useSettings } from '../contexts/SettingsContext';
 import { validateSingleEntryMarkdown } from '../core/entry-service';
+import type { EffectiveTheme } from '../core/settings/types';
 import type { LoadedEntry } from '../core/types';
 import { EntryViewer } from './EntryViewer';
-import type { AppTheme } from './TopBar';
 
 export type EditorViewMode = 'view' | 'split' | 'edit';
 
@@ -12,7 +13,7 @@ interface EntryWorkspaceProps {
   entry: LoadedEntry;
   allEntries: LoadedEntry[];
   worldConfig: WorldConfig | null;
-  theme: AppTheme;
+  theme: EffectiveTheme;
   mode: EditorViewMode;
   draftRaw: string;
   isDirty: boolean;
@@ -45,6 +46,7 @@ export function EntryWorkspace({
   onNavigateEntry,
   onCreateMissingEntry,
 }: EntryWorkspaceProps) {
+  const { settings } = useSettings();
   const liveValidation = useMemo(() => validateSingleEntryMarkdown(draftRaw), [draftRaw]);
 
   // Ctrl+S / Cmd+S によるクイック保存
@@ -60,6 +62,39 @@ export function EntryWorkspace({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mode, isDirty, onSave]);
+
+  // 自動保存（設定で有効化されている場合、スキーマ検証 OK 時のみ実行）
+  const autoSaveSeconds =
+    typeof settings.autoSaveSeconds === 'number' ? settings.autoSaveSeconds : 0;
+  useEffect(() => {
+    if (autoSaveSeconds <= 0 || !isDirty || isSaving || !liveValidation.valid) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      onSave();
+    }, autoSaveSeconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoSaveSeconds, draftRaw, isDirty, isSaving, liveValidation.valid, onSave]);
+
+  const editorStyle = useMemo<React.CSSProperties>(
+    () => ({
+      fontFamily:
+        typeof settings.editorFontFamily === 'string'
+          ? settings.editorFontFamily
+          : 'var(--font-mono)',
+      fontSize: `${typeof settings.editorFontSize === 'number' ? settings.editorFontSize : 14}px`,
+      lineHeight:
+        typeof settings.editorLineHeight === 'number' ? settings.editorLineHeight : 1.65,
+      whiteSpace: settings.editorWordWrap === 'off' ? 'pre' : 'pre-wrap',
+      overflowX: settings.editorWordWrap === 'off' ? 'auto' : 'hidden',
+    }),
+    [
+      settings.editorFontFamily,
+      settings.editorFontSize,
+      settings.editorLineHeight,
+      settings.editorWordWrap,
+    ],
+  );
 
   const previewEntry = useMemo<LoadedEntry>(() => {
     if (!isDirty) return entry;
@@ -173,6 +208,7 @@ export function EntryWorkspace({
               className="editor-textarea"
               aria-label="項目 Markdown エディタ"
               spellCheck={false}
+              style={editorStyle}
               value={draftRaw}
               onChange={(e) => onDraftChange(e.target.value)}
             />

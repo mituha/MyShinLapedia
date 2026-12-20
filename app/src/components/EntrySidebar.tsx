@@ -34,7 +34,7 @@ export function EntrySidebar({
   onOpenNewEntry,
 }: EntrySidebarProps) {
   return (
-    <aside className="sidebar" aria-label="項目一覧">
+    <div className="sidebar-inner">
       <div className="sidebar-top">
         <div className="sidebar-actions-row">
           <button
@@ -161,6 +161,6 @@ export function EntrySidebar({
           })
         )}
       </div>
-    </aside>
+    </div>
   );
 }

@@ -23,20 +23,21 @@ import {
   type CalendarDef,
   type WorldConfig,
 } from '@schema';
+import { useSettings } from '../contexts/SettingsContext';
 import { collectBacklinks } from '../core/entry-service';
 import {
   buildEntryRelationDsl,
   parseInternalLinkUrl,
   preprocessWikiLinks,
 } from '../core/markdown-bridge';
+import type { EffectiveTheme } from '../core/settings/types';
 import type { LoadedEntry } from '../core/types';
-import type { AppTheme } from './TopBar';
 
 interface EntryViewerProps {
   entry: LoadedEntry;
   allEntries: LoadedEntry[];
   worldConfig: WorldConfig | null;
-  theme: AppTheme;
+  theme: EffectiveTheme;
   onNavigateEntry: (targetId: string) => void;
   onCreateMissingEntry: (targetId: string) => void;
 }
@@ -131,8 +132,13 @@ export function EntryViewer({
     );
   };
 
+  const { settings } = useSettings();
   const worlds = normalizeEntryWorlds(fm?.world, worldConfig?.default_world);
-  const markdownTheme = theme === 'dark' ? 'dark' : 'sepia';
+  const markdownTheme = theme;
+  const viewerFont =
+    settings.viewerFontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)';
+  const viewerSize =
+    typeof settings.viewerFontSize === 'number' ? settings.viewerFontSize : 16;
   const timeText = fm?.time ? formatTimeSpan(fm.time, calendarsById) : '';
   const hasPlace = Boolean(
     fm?.place && (fm.place.within || (fm.place.relative && fm.place.relative.length > 0) || fm.place.geo),
@@ -320,7 +326,10 @@ export function EntryViewer({
           </section>
         )}
 
-        <div className="entry-body">
+        <div
+          className="entry-body"
+          style={{ fontFamily: viewerFont, fontSize: `${viewerSize}px` }}
+        >
           <NovelaidMarkdown
             content={preprocessedBody}
             filePath={entry.fileName}
