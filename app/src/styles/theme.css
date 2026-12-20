@@ -1,44 +1,18 @@
-:root {
-  color-scheme: light;
-  --bg-paper: #faf8f3;
-  --bg-header: rgba(250, 248, 243, 0.94);
-  --bg-sidebar: #f4f0e6;
-  --bg-card: #ffffff;
-  --bg-card-hover: #f7f4ec;
-  --bg-subtle: #f1ece0;
-  --bg-code-block: #2b2926;
-  --text-code-block: #f4f1ea;
-  --border-code-block: #2b2926;
-  --text-main: #23211e;
-  --text-muted: #5f5a50;
-  --border-color: #dfd9cc;
-  --border-strong: #23211e;
-  --badge-bg: #23211e;
-  --badge-text: #faf8f3;
-  --accent-link: #24476e;
-  --accent-link-hover: #17314f;
-  --accent-link-underline: rgba(36, 71, 110, 0.35);
-  --accent-crimson: #8b3333;
-  --accent-emerald: #266047;
-  --accent-amber: #8a5a14;
-  --accent-ai-bg: #f6ece6;
-  --accent-ai-border: #d7b7a6;
-  --accent-warn-bg: #fdf6e3;
-  --accent-warn-border: #e0c481;
-  --accent-err-bg: #fceeee;
-  --accent-err-border: #d89a9a;
-  --accent-ok-bg: #eaf5ef;
-  --accent-ok-border: #9ecbb4;
-  --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
-  --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
-  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "BIZ UDゴシック", monospace;
-}
+/*
+ * MyShinLapedia テーマ定義（4モード: dark / light / sepia(生成り紙面) / system）
+ * - ShinLapedia の辞典紙面美学と restar-app / novelaide の CSS 変数体系を統合
+ */
 
+:root,
 :root[data-theme="dark"] {
   color-scheme: dark;
+  /* MyShinLapedia トークン */
   --bg-paper: #13161c;
-  --bg-header: rgba(19, 22, 28, 0.95);
+  --bg-header: rgba(19, 22, 28, 0.96);
+  --bg-activity-bar: #1a1f28;
   --bg-sidebar: #171b23;
+  --bg-status-bar: #1e3550;
+  --bg-status-bar-text: #eef4fb;
   --bg-card: #1b1f27;
   --bg-card-hover: #222733;
   --bg-subtle: #1e232d;
@@ -65,4 +39,122 @@
   --accent-err-border: #7a3b41;
   --accent-ok-bg: #182a23;
   --accent-ok-border: #336752;
+
+  /* restar-app / novelaide 互換トークン */
+  --bg-primary: var(--bg-paper);
+  --bg-secondary: var(--bg-sidebar);
+  --bg-side-pane: var(--bg-sidebar);
+  --bg-hover: var(--bg-card-hover);
+  --bg-active: #273245;
+  --text-primary: var(--text-main);
+  --text-secondary: var(--text-muted);
+  --accent-color: #3a7bc8;
+  --accent-hover: #4e8fd9;
+  --input-bg: #141820;
+  --input-border: #384152;
+  --input-text: var(--text-main);
+
+  /* フォント */
+  --font-serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
+  --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "BIZ UDゴシック", monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-paper: #ffffff;
+  --bg-header: rgba(255, 255, 255, 0.95);
+  --bg-activity-bar: #e8ecf2;
+  --bg-sidebar: #f5f7fa;
+  --bg-status-bar: #24476e;
+  --bg-status-bar-text: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f1f5f9;
+  --bg-subtle: #f1f4f8;
+  --bg-code-block: #1f242c;
+  --text-code-block: #f3f5f8;
+  --border-code-block: #2d333d;
+  --text-main: #1b2028;
+  --text-muted: #586270;
+  --border-color: #d8dee6;
+  --border-strong: #1b2028;
+  --badge-bg: #24476e;
+  --badge-text: #ffffff;
+  --accent-link: #1f538d;
+  --accent-link-hover: #143a66;
+  --accent-link-underline: rgba(31, 83, 141, 0.35);
+  --accent-crimson: #9b2c2c;
+  --accent-emerald: #1f6b4b;
+  --accent-amber: #8f5b12;
+  --accent-ai-bg: #f8eff0;
+  --accent-ai-border: #dcb8bc;
+  --accent-warn-bg: #fef7e6;
+  --accent-warn-border: #e5c67e;
+  --accent-err-bg: #fdf0f0;
+  --accent-err-border: #dda0a0;
+  --accent-ok-bg: #ebf7f1;
+  --accent-ok-border: #9bcbb4;
+
+  --bg-primary: var(--bg-paper);
+  --bg-secondary: var(--bg-sidebar);
+  --bg-side-pane: var(--bg-sidebar);
+  --bg-hover: var(--bg-card-hover);
+  --bg-active: #dceafa;
+  --text-primary: var(--text-main);
+  --text-secondary: var(--text-muted);
+  --accent-color: #24476e;
+  --accent-hover: #193657;
+  --input-bg: #ffffff;
+  --input-border: #cbd5e1;
+  --input-text: var(--text-main);
+}
+
+/* ShinLapedia 生成り紙面ベース・セピアテーマ */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg-paper: #faf6eb;
+  --bg-header: rgba(250, 246, 235, 0.95);
+  --bg-activity-bar: #3d322a;
+  --bg-sidebar: #f3ecdc;
+  --bg-status-bar: #6b4f3a;
+  --bg-status-bar-text: #fdf9f0;
+  --bg-card: #fffdf8;
+  --bg-card-hover: #f5efe0;
+  --bg-subtle: #eee6d4;
+  --bg-code-block: #2b2622;
+  --text-code-block: #f4efe4;
+  --border-code-block: #3a332d;
+  --text-main: #2a241e;
+  --text-muted: #675c4f;
+  --border-color: #dcd2be;
+  --border-strong: #382f27;
+  --badge-bg: #382f27;
+  --badge-text: #faf6eb;
+  --accent-link: #24476e;
+  --accent-link-hover: #17314f;
+  --accent-link-underline: rgba(36, 71, 110, 0.35);
+  --accent-crimson: #8b3333;
+  --accent-emerald: #266047;
+  --accent-amber: #8a5a14;
+  --accent-ai-bg: #f6ece6;
+  --accent-ai-border: #d7b7a6;
+  --accent-warn-bg: #fdf5de;
+  --accent-warn-border: #dfbf78;
+  --accent-err-bg: #fceeee;
+  --accent-err-border: #d89a9a;
+  --accent-ok-bg: #e9f4ee;
+  --accent-ok-border: #9ecbb4;
+
+  --bg-primary: var(--bg-paper);
+  --bg-secondary: var(--bg-sidebar);
+  --bg-side-pane: var(--bg-sidebar);
+  --bg-hover: var(--bg-card-hover);
+  --bg-active: #e6dac2;
+  --text-primary: var(--text-main);
+  --text-secondary: var(--text-muted);
+  --accent-color: #7b5230;
+  --accent-hover: #5e3d22;
+  --input-bg: #fffdf8;
+  --input-border: #cfc2aa;
+  --input-text: var(--text-main);
 }
