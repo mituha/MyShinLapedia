@@ -17,17 +17,28 @@ pub struct ProjectSnapshot {
     pub rulesets: Vec<TextFileEntry>,
 }
 
-/// パスセパレータやトラバーサルを含まない単一ファイル名かを検証する
-fn validate_single_file_name(file_name: &str) -> Result<&str, String> {
-    if file_name.is_empty() {
-        return Err("ファイル名が空です".to_string());
+/// パスセパレータや禁止文字・トラバーサルを含まない単一ファイル名／フォルダ名かを検証する
+fn validate_single_name(name: &str) -> Result<&str, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("名前が空です".to_string());
     }
-    let path = Path::new(file_name);
+    if trimmed
+        .chars()
+        .any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control())
+    {
+        return Err(format!("使用できない文字が含まれています: {}", name));
+    }
+    let path = Path::new(trimmed);
     let mut components = path.components();
     match (components.next(), components.next()) {
-        (Some(Component::Normal(_)), None) => Ok(file_name),
-        _ => Err(format!("不正なファイル名です: {}", file_name)),
+        (Some(Component::Normal(_)), None) => Ok(trimmed),
+        _ => Err(format!("不正な名前です: {}", name)),
     }
+}
+
+fn validate_single_file_name(file_name: &str) -> Result<&str, String> {
+    validate_single_name(file_name).map_err(|_| format!("不正なファイル名です: {}", file_name))
 }
 
 fn read_text_files_in_dir(dir: &Path, extensions: &[&str]) -> Result<Vec<TextFileEntry>, String> {
@@ -119,6 +130,59 @@ pub fn delete_entry_file(root_path: String, file_name: String) -> Result<(), Str
 }
 
 #[tauri::command]
+pub fn create_world_project(parent_dir: String, name: String) -> Result<String, String> {
+    let safe_name = validate_single_name(&name)?;
+    let parent = PathBuf::from(&parent_dir);
+    if !parent.exists() || !parent.is_dir() {
+        return Err(format!("保存先フォルダが見つかりません: {}", parent_dir));
+    }
+
+    let project_dir = parent.join(safe_name);
+    if project_dir.exists() {
+        return Err(format!("同名のフォルダが既に存在します: {}", project_dir.display()));
+    }
+
+    fs::create_dir_all(project_dir.join("entries"))
+        .map_err(|e| format!("entries フォルダ作成失敗: {}", e))?;
+    fs::create_dir_all(project_dir.join("events"))
+        .map_err(|e| format!("events フォルダ作成失敗: {}", e))?;
+    fs::create_dir_all(project_dir.join("rulesets"))
+        .map_err(|e| format!("rulesets フォルダ作成失敗: {}", e))?;
+    fs::create_dir_all(project_dir.join("maps"))
+        .map_err(|e| format!("maps フォルダ作成失敗: {}", e))?;
+
+    // JSON 文字列リテラルは YAML 1.2 の安全なダブルクォート表現として利用できる
+    let quoted_title =
+        serde_json::to_string(safe_name).map_err(|e| format!("タイトル整形失敗: {}", e))?;
+
+    let world_yaml = format!(
+        "schema_version: \"0.1\"\ntitle: {title}\nsubtitle: MyShinLapedia 世界設定プロジェクト\ndescription: {title} の世界設定データです。\ndefault_world: main\nworlds:\n  - id: main\n    name: {title}\n    description: メイン世界\n    default_calendar: 標準暦\n    rulesets: []\n    map:\n      mode: fictional\n      unit: km\n      scale: 1\ncalendars:\n  - id: 標準暦\n    name: 標準暦\n    epoch_offset: 0\n    era_label: 暦\n    negative_prefix: 紀元前\n",
+        title = quoted_title
+    );
+    fs::write(project_dir.join("world.yaml"), world_yaml)
+        .map_err(|e| format!("world.yaml 作成失敗: {}", e))?;
+
+    let initial_entry = format!(
+        "---\nid: {title}\nlemma: {title}\nreading: \"\"\ncategory: 世界観\ntags:\n  - 世界観\nstatus: draft\nworld: main\ncanon:\n  status: draft\n  pinned: false\n  publishable: false\nupdated_at: \"2026-01-01\"\n---\n\n## 概要\n\n{raw_name}の世界設定メモをここから書き始めてください。\n",
+        title = quoted_title,
+        raw_name = safe_name
+    );
+    fs::write(
+        project_dir.join("entries").join(format!("{}.md", safe_name)),
+        initial_entry,
+    )
+    .map_err(|e| format!("初期項目ファイル作成失敗: {}", e))?;
+
+    fs::write(
+        project_dir.join("maps").join("README.md"),
+        "# maps/\n\n地図タイルや GeoJSON データを配置するディレクトリです。\n",
+    )
+    .map_err(|e| format!("maps/README.md 作成失敗: {}", e))?;
+
+    Ok(project_dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 pub fn resolve_sample_world_path() -> Result<Option<String>, String> {
     let cwd = std::env::current_dir().map_err(|e| format!("カレントディレクトリ取得失敗: {}", e))?;
     let candidates = [
@@ -133,4 +197,50 @@ pub fn resolve_sample_world_path() -> Result<Option<String>, String> {
         }
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn make_temp_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("my_shinlapedia_test_{}_{}", label, nanos));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn create_world_project_scaffolds_structure_and_blocks_duplicates() {
+        let base = make_temp_dir("create_world");
+        let created_path = create_world_project(
+            base.to_string_lossy().to_string(),
+            "新世界テスト".to_string(),
+        )
+        .expect("project creation should succeed");
+
+        let created = PathBuf::from(&created_path);
+        assert!(created.join("world.yaml").exists());
+        assert!(created.join("entries").join("新世界テスト.md").exists());
+        assert!(created.join("events").is_dir());
+        assert!(created.join("rulesets").is_dir());
+        assert!(created.join("maps").join("README.md").exists());
+
+        // 同名再作成はエラーになること
+        let dup = create_world_project(
+            base.to_string_lossy().to_string(),
+            "新世界テスト".to_string(),
+        );
+        assert!(dup.is_err());
+
+        // トラバーサル名は拒否されること
+        let bad = create_world_project(base.to_string_lossy().to_string(), "../evil".to_string());
+        assert!(bad.is_err());
+
+        let _ = fs::remove_dir_all(&base);
+    }
 }
