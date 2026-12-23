@@ -47,4 +47,7 @@ calendars:
     era_label: 西暦
     negative_prefix: 紀元前
     description: 現代世界の暦（アルカディアとの絶対年換算は未定）。
+categoryFolders:
+  地名: 地名
+  人物: 人物
 seed: arcadia-sample-001

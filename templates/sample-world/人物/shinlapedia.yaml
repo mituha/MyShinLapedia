@@ -1,0 +1,7 @@
+label: 登場人物
+description: 物語に登場するキャラクター設定シートを格納します。
+icon: User
+order: 20
+category: 人物
+tagGroups:
+  - character

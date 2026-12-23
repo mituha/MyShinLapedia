@@ -1,0 +1,9 @@
+label: 地名・舞台
+description: 国家・都市・ダンジョンなどの場所項目を格納します。
+icon: MapPin
+order: 10
+category: 地名
+tagGroups:
+  - location
+defaults:
+  world: arcadia
