@@ -65,10 +65,10 @@ export const ProjectLauncherModal: React.FC = () => {
         isBackEnabled={isModalMode}
         onBack={closeLauncher}
         labels={{
-          openFolder: '既存の世界フォルダを開く',
-          openFolderDesc: 'world.yaml / entries/ を含む世界設定フォルダを選択して開きます',
+          openFolder: '世界／小説フォルダーを開く',
+          openFolderDesc: 'shinlapedia.yaml を含む単独フォルダー、または小説プロジェクトフォルダーを選択して開きます',
           createProject: '新しい世界プロジェクトを作成する',
-          createProjectDesc: 'world.yaml と標準フォルダ構成（entries / events / rulesets / maps）を自動生成します',
+          createProjectDesc: 'shinlapedia.yaml と階層フォルダー構成（地名 / 人物 / 世界観 / events / rulesets / maps）を自動生成します',
           parentDirLabel: '保存先フォルダ',
           projectNameLabel: '世界の名前（フォルダ名）',
           createButton: '世界を作成して開く',

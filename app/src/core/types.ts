@@ -1,24 +1,62 @@
 import type {
   EntryFrontmatter,
+  FolderConfig,
   ProjectValidationResult,
-  WorldConfig,
+  RootShinlapediaConfig,
 } from '@schema';
+
+export type ProjectOperationMode = 'standalone' | 'attached';
 
 export interface RawTextFile {
   fileName: string;
   content: string;
 }
 
+export interface RelativeRawTextFile {
+  relativePath: string;
+  fileName: string;
+  content: string;
+}
+
+export interface RawFolderConfigFile {
+  dirRelativePath: string;
+  content: string;
+}
+
+export interface SettingsRootCandidate {
+  settingsRootPath: string;
+  relativePath: string;
+}
+
+export interface SettingsRootDiscovery {
+  workspacePath: string;
+  status: 'standalone' | 'attached' | 'multiple' | 'none';
+  candidates: SettingsRootCandidate[];
+}
+
+export interface NovelSourceItem {
+  relativePath: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
 export interface ProjectSnapshotData {
-  rootPath: string;
+  workspacePath: string;
+  settingsRootPath: string;
+  operationMode: ProjectOperationMode;
   sourceKind: 'tauri-fs' | 'bundled-sample';
-  worldYaml: string | null;
-  entries: RawTextFile[];
+  rootConfigYaml: string | null;
+  folderConfigs: RawFolderConfigFile[];
+  entries: RelativeRawTextFile[];
   events: RawTextFile[];
   rulesets: RawTextFile[];
 }
 
 export interface LoadedEntry {
+  /** 設定ルートからの相対パス（例: 地名/魔法学園都市.md） */
+  relativePath: string;
+  /** 格納フォルダー相対パス（ルート直下は ""） */
+  folderPath: string;
   /** 実際のファイル名（例: 魔法学園都市.md） */
   fileName: string;
   /** frontmatter.id（パース失敗時は拡張子なしファイル名） */
@@ -29,16 +67,23 @@ export interface LoadedEntry {
   raw: string;
   /** frontmatter を除いた本文 */
   body: string;
-  /** Zod 検証通過済みの frontmatter（エラー時は null） */
+  /** フォルダー継承と互換補完・Zod 検証を通過した frontmatter（エラー時は null） */
   frontmatter: EntryFrontmatter | null;
+  /** 継承に効いたフォルダー相対パス（未継承なら null） */
+  inheritedFromDir: string | null;
   /** パースまたはスキーマ検証エラー一覧 */
   errors: string[];
 }
 
 export interface LoadedProject {
+  /** 互換エイリアス（settingsRoot と同値） */
   rootPath: string;
+  workspaceRoot: string;
+  settingsRoot: string;
+  operationMode: ProjectOperationMode;
   sourceKind: 'tauri-fs' | 'bundled-sample';
-  worldConfig: WorldConfig | null;
+  worldConfig: RootShinlapediaConfig | null;
+  folderConfigs: Map<string, FolderConfig>;
   entries: LoadedEntry[];
   validation: ProjectValidationResult;
 }
@@ -46,12 +91,25 @@ export interface LoadedProject {
 /**
  * プロジェクトファイル I/O 抽象インターフェース
  * - Tauri 環境では Rust コマンド実装、ブラウザ／テスト時はインメモリ実装を差し替える
+ * - 書き込みは settingsRoot 配下に厳格限定される
  */
 export interface ProjectStorage {
   readonly kind: 'tauri-fs' | 'bundled-sample';
   pickProjectDirectory?(): Promise<string | null>;
+  discoverSettingsRoots?(workspacePath: string): Promise<SettingsRootDiscovery>;
+  initSettingsFolder?(
+    parentDir: string,
+    folderName: string | null,
+    title: string,
+  ): Promise<string>;
   createProject?(parentDir: string, name: string): Promise<string>;
-  loadSnapshot(rootPath: string): Promise<ProjectSnapshotData>;
-  writeEntry(rootPath: string, fileName: string, content: string): Promise<void>;
-  deleteEntry(rootPath: string, fileName: string): Promise<void>;
+  loadSnapshot(workspacePath: string, settingsRootPath?: string): Promise<ProjectSnapshotData>;
+  writeEntry(settingsRootPath: string, relativePath: string, content: string): Promise<void>;
+  deleteEntry(settingsRootPath: string, relativePath: string): Promise<void>;
+  listNovelSources?(workspacePath: string, settingsRootPath: string): Promise<NovelSourceItem[]>;
+  readNovelSource?(
+    workspacePath: string,
+    settingsRootPath: string,
+    relativePath: string,
+  ): Promise<string>;
 }

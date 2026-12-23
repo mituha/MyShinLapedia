@@ -88,7 +88,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <span className="status-bar-item">
             <FileText size={12} />
             <span>
-              entries/{activeFileName}
+              {activeFileName}
               {isDirty ? ' ●' : ''}
             </span>
           </span>

@@ -7,18 +7,20 @@ import {
   Laptop,
   Map as MapIcon,
   Moon,
+  ScrollText,
   Settings,
   Sun,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { AppThemeMode } from '../../core/settings/types';
 
-export type SidePanelId = 'entries' | 'validation' | null;
+export type SidePanelId = 'entries' | 'validation' | 'novels' | null;
 
 interface ActivityBarProps {
   activePanel: SidePanelId;
   issueCount: number;
   hasErrors: boolean;
+  showNovelPanel: boolean;
   onSelectPanel: (panel: SidePanelId) => void;
   onOpenSettings: () => void;
   onCycleTheme: (next: AppThemeMode) => void;
@@ -30,6 +32,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   activePanel,
   issueCount,
   hasErrors,
+  showNovelPanel,
   onSelectPanel,
   onOpenSettings,
   onCycleTheme,
@@ -92,6 +95,18 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
             </span>
           )}
         </button>
+
+        {showNovelPanel && (
+          <button
+            type="button"
+            className={`activity-btn ${activePanel === 'novels' ? 'active' : ''}`}
+            onClick={() => togglePanel('novels')}
+            title="小説原稿を参照（読み取り専用）"
+            aria-label="小説原稿を参照"
+          >
+            <ScrollText size={20} />
+          </button>
+        )}
 
         <button
           type="button"

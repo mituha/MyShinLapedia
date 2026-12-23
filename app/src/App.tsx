@@ -3,12 +3,14 @@ import type { EntryCategory } from '@schema';
 import { EntryWorkspace, type EditorViewMode } from './components/EntryEditor';
 import { EntrySidebar } from './components/EntrySidebar';
 import { ProjectLauncherModal } from './components/Launcher/ProjectLauncherModal';
+import { SettingsRootPickerModal } from './components/Launcher/SettingsRootPickerModal';
 import { ActivityBar, type SidePanelId } from './components/Layout/ActivityBar';
+import { NovelSourcesPanel } from './components/Layout/NovelSourcesPanel';
 import { SidePane } from './components/Layout/SidePane';
 import { StatusBar } from './components/Layout/StatusBar';
 import { ToastContainer } from './components/Layout/ToastContainer';
 import { ValidationPanel } from './components/Layout/ValidationPanel';
-import { NewEntryModal } from './components/NewEntryModal';
+import { NewEntryModal, type NovelSourceDraft } from './components/NewEntryModal';
 import { SettingsModal } from './components/Settings/SettingsModal';
 import { NotificationProvider, useNotification } from './contexts/NotificationContext';
 import { ProjectProvider, useProject } from './contexts/ProjectContext';
@@ -57,24 +59,29 @@ function WorkbenchContent() {
 
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [newModalInitialId, setNewModalInitialId] = useState('');
+  const [newModalNovelSource, setNewModalNovelSource] = useState<NovelSourceDraft | null>(null);
 
-  const lastProjectRootRef = useRef<string | null>(null);
+  const lastProjectKeyRef = useRef<string | null>(null);
 
   // プロジェクト切替時に初期項目と既定表示モードを適用
   useEffect(() => {
     if (!project) {
-      lastProjectRootRef.current = null;
+      lastProjectKeyRef.current = null;
       setSelectedEntryId(null);
       setDraftRaw('');
       return;
     }
 
-    const isProjectChanged = lastProjectRootRef.current !== project.rootPath;
-    lastProjectRootRef.current = project.rootPath;
+    const projectKey = `${project.workspaceRoot}::${project.settingsRoot}`;
+    const isProjectChanged = lastProjectKeyRef.current !== projectKey;
+    lastProjectKeyRef.current = projectKey;
 
     if (isProjectChanged) {
       setFilter(INITIAL_FILTER);
       setViewMode(settings.defaultViewMode || 'view');
+      if (project.operationMode === 'standalone' && activeSidePanel === 'novels') {
+        setActiveSidePanel('entries');
+      }
       const first =
         project.entries.find((e) => e.id === '魔法学園都市') ?? project.entries[0] ?? null;
       setSelectedEntryId(first?.id ?? null);
@@ -84,14 +91,13 @@ function WorkbenchContent() {
       return;
     }
 
-    // 同一プロジェクト内のリロード時は選択中項目を再同期
     const current =
       project.entries.find((e) => e.id === selectedEntryId) ?? project.entries[0] ?? null;
     if (current) {
       setSelectedEntryId(current.id);
       setDraftRaw(current.raw);
     }
-  }, [project, selectedEntryId, settings.defaultViewMode]);
+  }, [activeSidePanel, project, selectedEntryId, settings.defaultViewMode]);
 
   const selectedEntry = useMemo(
     () => project?.entries.find((e) => e.id === selectedEntryId) ?? null,
@@ -110,18 +116,33 @@ function WorkbenchContent() {
     [project],
   );
 
+  const resolveNextRelativePath = useCallback(
+    (entry: NonNullable<typeof selectedEntry>, raw: string) => {
+      const check = validateSingleEntryMarkdown(raw, {
+        relativePath: entry.relativePath,
+        fileName: entry.fileName,
+        folderConfigs: project?.folderConfigs,
+      });
+      const nextFileName = check.targetFileName ?? entry.fileName;
+      const nextRelativePath = entry.folderPath
+        ? `${entry.folderPath}/${nextFileName}`
+        : nextFileName;
+      const nextId = check.targetId ?? entry.id;
+      return { nextRelativePath, nextId };
+    },
+    [project?.folderConfigs],
+  );
+
   const handleSaveEntry = useCallback(async () => {
     if (!project || !activeStorage || !selectedEntry) return;
 
-    const check = validateSingleEntryMarkdown(draftRaw);
-    const nextFileName = check.targetFileName ?? selectedEntry.fileName;
-    const nextId = check.targetId ?? selectedEntry.id;
+    const { nextRelativePath, nextId } = resolveNextRelativePath(selectedEntry, draftRaw);
 
     if (
-      nextFileName !== selectedEntry.fileName &&
-      project.entries.some((e) => e.fileName === nextFileName)
+      nextRelativePath !== selectedEntry.relativePath &&
+      project.entries.some((e) => e.relativePath === nextRelativePath)
     ) {
-      const msg = `保存先ファイル「${nextFileName}」は既に存在します。別の id を指定してください。`;
+      const msg = `保存先ファイル「${nextRelativePath}」は既に存在します。別の id を指定してください。`;
       setSaveError(msg);
       notify(msg, 'error');
       return;
@@ -130,9 +151,9 @@ function WorkbenchContent() {
     setIsSaving(true);
     setSaveError(null);
     try {
-      await activeStorage.writeEntry(project.rootPath, nextFileName, draftRaw);
-      if (nextFileName !== selectedEntry.fileName) {
-        await activeStorage.deleteEntry(project.rootPath, selectedEntry.fileName);
+      await activeStorage.writeEntry(project.settingsRoot, nextRelativePath, draftRaw);
+      if (nextRelativePath !== selectedEntry.relativePath) {
+        await activeStorage.deleteEntry(project.settingsRoot, selectedEntry.relativePath);
       }
       setSelectedEntryId(nextId);
       await reloadProject();
@@ -145,24 +166,23 @@ function WorkbenchContent() {
     } finally {
       setIsSaving(false);
     }
-  }, [activeStorage, draftRaw, notify, project, reloadProject, selectedEntry]);
+  }, [activeStorage, draftRaw, notify, project, reloadProject, resolveNextRelativePath, selectedEntry]);
 
   // プロジェクト切替・アプリ終了時の未保存自動保存フック
   const savePendingBeforeLeave = useCallback(async () => {
     if (!isDirty || !project || !activeStorage || !selectedEntry) return;
-    const check = validateSingleEntryMarkdown(draftRaw);
-    const nextFileName = check.targetFileName ?? selectedEntry.fileName;
+    const { nextRelativePath } = resolveNextRelativePath(selectedEntry, draftRaw);
     if (
-      nextFileName !== selectedEntry.fileName &&
-      project.entries.some((e) => e.fileName === nextFileName)
+      nextRelativePath !== selectedEntry.relativePath &&
+      project.entries.some((e) => e.relativePath === nextRelativePath)
     ) {
       return;
     }
-    await activeStorage.writeEntry(project.rootPath, nextFileName, draftRaw);
-    if (nextFileName !== selectedEntry.fileName) {
-      await activeStorage.deleteEntry(project.rootPath, selectedEntry.fileName);
+    await activeStorage.writeEntry(project.settingsRoot, nextRelativePath, draftRaw);
+    if (nextRelativePath !== selectedEntry.relativePath) {
+      await activeStorage.deleteEntry(project.settingsRoot, selectedEntry.relativePath);
     }
-  }, [activeStorage, draftRaw, isDirty, project, selectedEntry]);
+  }, [activeStorage, draftRaw, isDirty, project, resolveNextRelativePath, selectedEntry]);
 
   useEffect(() => {
     registerBeforeLeaveHandler(savePendingBeforeLeave);
@@ -195,10 +215,14 @@ function WorkbenchContent() {
     setSaveStatus(null);
   }, [selectedEntry]);
 
-  const handleOpenNewEntryModal = useCallback((prefillId = '') => {
-    setNewModalInitialId(prefillId);
-    setNewModalOpen(true);
-  }, []);
+  const handleOpenNewEntryModal = useCallback(
+    (prefillId = '', novelSource: NovelSourceDraft | null = null) => {
+      setNewModalInitialId(prefillId);
+      setNewModalNovelSource(novelSource);
+      setNewModalOpen(true);
+    },
+    [],
+  );
 
   const handleCreateEntry = useCallback(
     async (params: {
@@ -206,6 +230,8 @@ function WorkbenchContent() {
       reading: string;
       category: EntryCategory;
       world?: string;
+      folderDir: string;
+      novelSource?: NovelSourceDraft;
     }) => {
       if (!project || !activeStorage) {
         throw new Error('プロジェクトが開かれていません。');
@@ -219,14 +245,24 @@ function WorkbenchContent() {
         category: params.category,
         world: params.world,
         author: authorName,
+        folderDir: params.folderDir,
+        rootConfig: project.worldConfig,
+        folderConfigs: project.folderConfigs,
+        novelSource: params.novelSource
+          ? {
+              path: params.novelSource.path,
+              work: project.worldConfig?.title,
+              excerpt: params.novelSource.excerpt,
+            }
+          : undefined,
       });
-      await activeStorage.writeEntry(project.rootPath, created.fileName, created.content);
+      await activeStorage.writeEntry(project.settingsRoot, created.relativePath, created.content);
       setSelectedEntryId(created.id);
       await reloadProject();
       setDraftRaw(created.content);
       setViewMode('split');
-      setSaveStatus(`「${created.id}」を作成しました`);
-      notify(`新規項目「${created.id}」を作成しました`, 'success');
+      setSaveStatus(`「${created.relativePath}」を作成しました`);
+      notify(`新規項目「${created.relativePath}」を作成しました`, 'success');
     },
     [activeStorage, notify, project, reloadProject, settings.defaultAuthor],
   );
@@ -245,13 +281,19 @@ function WorkbenchContent() {
   const activeBodyText = useMemo(() => {
     if (!selectedEntry) return '';
     if (!isDirty) return selectedEntry.body;
-    return validateSingleEntryMarkdown(draftRaw).body;
-  }, [draftRaw, isDirty, selectedEntry]);
+    return validateSingleEntryMarkdown(draftRaw, {
+      relativePath: selectedEntry.relativePath,
+      fileName: selectedEntry.fileName,
+      folderConfigs: project?.folderConfigs,
+    }).body;
+  }, [draftRaw, isDirty, project?.folderConfigs, selectedEntry]);
 
   const bodyCharCount = useMemo(
     () => activeBodyText.replace(/\s+/g, '').length,
     [activeBodyText],
   );
+
+  const isAttachedNovel = project?.operationMode === 'attached';
 
   return (
     <div className="app-shell">
@@ -260,6 +302,7 @@ function WorkbenchContent() {
           activePanel={activeSidePanel}
           issueCount={issueCount}
           hasErrors={errorCount > 0}
+          showNovelPanel={Boolean(isAttachedNovel)}
           onSelectPanel={setActiveSidePanel}
           onOpenSettings={() => openSettings()}
           onCycleTheme={handleCycleTheme}
@@ -274,6 +317,7 @@ function WorkbenchContent() {
               dirtyEntryId={isDirty ? selectedEntryId : null}
               filter={filter}
               worlds={project.worldConfig?.worlds ?? []}
+              folderConfigs={project.folderConfigs}
               onFilterChange={setFilter}
               onSelectEntry={selectEntry}
               onOpenNewEntry={() => handleOpenNewEntryModal('')}
@@ -291,12 +335,23 @@ function WorkbenchContent() {
           </SidePane>
         )}
 
+        {project && isAttachedNovel && activeSidePanel === 'novels' && (
+          <SidePane title="小説参照（読み取り専用）" onClose={() => setActiveSidePanel(null)}>
+            <NovelSourcesPanel
+              onCreateEntryFromNovel={({ sourcePath, excerpt, suggestedId }) =>
+                handleOpenNewEntryModal(suggestedId ?? '', { path: sourcePath, excerpt })
+              }
+            />
+          </SidePane>
+        )}
+
         {project ? (
           selectedEntry ? (
             <EntryWorkspace
               entry={selectedEntry}
               allEntries={project.entries}
               worldConfig={project.worldConfig}
+              folderConfigs={project.folderConfigs}
               theme={effectiveTheme}
               mode={viewMode}
               draftRaw={draftRaw}
@@ -342,12 +397,16 @@ function WorkbenchContent() {
       <StatusBar
         projectTitle={
           project
-            ? `${projectName ?? project.rootPath}${
-                project.sourceKind === 'bundled-sample' ? '（サンプル）' : ''
+            ? `${projectName ?? project.workspaceRoot}${
+                project.sourceKind === 'bundled-sample'
+                  ? '（サンプル）'
+                  : project.operationMode === 'attached'
+                    ? '（小説併用）'
+                    : ''
               }`
             : null
         }
-        activeFileName={selectedEntry?.fileName ?? null}
+        activeFileName={selectedEntry?.relativePath ?? null}
         isDirty={isDirty}
         charCount={bodyCharCount}
         errorCount={errorCount}
@@ -364,14 +423,21 @@ function WorkbenchContent() {
       <NewEntryModal
         open={newModalOpen}
         initialId={newModalInitialId}
+        initialNovelSource={newModalNovelSource}
         existingIds={existingIds}
         worlds={project?.worldConfig?.worlds ?? []}
         defaultWorld={project?.worldConfig?.default_world}
-        onClose={() => setNewModalOpen(false)}
+        rootConfig={project?.worldConfig}
+        folderConfigs={project?.folderConfigs ?? new Map()}
+        onClose={() => {
+          setNewModalOpen(false);
+          setNewModalNovelSource(null);
+        }}
         onCreate={handleCreateEntry}
       />
 
       <ProjectLauncherModal />
+      <SettingsRootPickerModal />
       <SettingsModal />
       <ToastContainer />
     </div>

@@ -1,19 +1,33 @@
 import YAML from 'yaml';
 import {
+  applyFolderDefaultsAndNormalize,
   entryFrontmatterSchema,
   extractReferences,
+  folderConfigSchema,
+  getNovelaidTagsForCategory,
+  getParentDirRelativePath,
+  isEntryFrontmatterCandidate,
   normalizeEntryId,
   normalizeEntryWorlds,
+  normalizeRelativePath,
+  resolveInheritedFolderDefaults,
+  resolveTargetFolderForCategory,
+  SHINLAPEDIA_CONFIG_FILE,
   validateProjectData,
   type CanonStatus,
   type EntryCategory,
+  type FolderConfig,
   type ProjectEntryInput,
+  type ProjectFolderConfigInput,
   type ProjectYamlFileInput,
+  type RootShinlapediaConfig,
 } from '@schema';
 import { parseMarkdownDocument, serializeMarkdownDocument } from './frontmatter';
 import type { LoadedEntry, LoadedProject, ProjectSnapshotData } from './types';
 
-function parseYamlFiles(files: Array<{ fileName: string; content: string }>): ProjectYamlFileInput[] {
+function parseYamlFiles(
+  files: Array<{ fileName: string; content: string }>,
+): ProjectYamlFileInput[] {
   return files.map((f) => {
     try {
       return { fileName: f.fileName, data: YAML.parse(f.content) };
@@ -27,20 +41,54 @@ function parseYamlFiles(files: Array<{ fileName: string; content: string }>): Pr
   });
 }
 
+function parseFolderConfigFiles(
+  files: Array<{ dirRelativePath: string; content: string }>,
+): ProjectFolderConfigInput[] {
+  return files.map((f) => {
+    try {
+      return { dirRelativePath: f.dirRelativePath, data: YAML.parse(f.content) };
+    } catch (err) {
+      return {
+        dirRelativePath: f.dirRelativePath,
+        data: null,
+        parseError: `YAML パースエラー: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  });
+}
+
 /**
- * 生ファイルスナップショットから検証済みの LoadedProject を構築する
+ * 生ファイルスナップショットから、再帰走査・フォルダー継承・検証済みの LoadedProject を構築する
  */
 export function buildLoadedProject(snapshot: ProjectSnapshotData): LoadedProject {
   let worldConfigRaw: unknown = null;
   let worldConfigError: string | undefined;
 
-  if (!snapshot.worldYaml) {
-    worldConfigError = 'world.yaml が見つかりません';
+  if (!snapshot.rootConfigYaml) {
+    worldConfigError = `${SHINLAPEDIA_CONFIG_FILE} が見つかりません`;
   } else {
     try {
-      worldConfigRaw = YAML.parse(snapshot.worldYaml);
+      worldConfigRaw = YAML.parse(snapshot.rootConfigYaml);
     } catch (err) {
-      worldConfigError = `world.yaml パースエラー: ${err instanceof Error ? err.message : String(err)}`;
+      worldConfigError = `${SHINLAPEDIA_CONFIG_FILE} パースエラー: ${
+        err instanceof Error ? err.message : String(err)
+      }`;
+    }
+  }
+
+  const parsedFolderInputs = parseFolderConfigFiles(snapshot.folderConfigs);
+  const folderMapForEntries = new Map<string, FolderConfig>();
+  if (worldConfigRaw && typeof worldConfigRaw === 'object') {
+    const rootFolderParsed = folderConfigSchema.safeParse(worldConfigRaw);
+    if (rootFolderParsed.success) {
+      folderMapForEntries.set('', rootFolderParsed.data);
+    }
+  }
+  for (const fc of parsedFolderInputs) {
+    if (fc.parseError || !fc.data) continue;
+    const parsed = folderConfigSchema.safeParse(fc.data);
+    if (parsed.success) {
+      folderMapForEntries.set(normalizeRelativePath(fc.dirRelativePath), parsed.data);
     }
   }
 
@@ -48,52 +96,80 @@ export function buildLoadedProject(snapshot: ProjectSnapshotData): LoadedProject
   const loadedEntries: LoadedEntry[] = [];
 
   for (const file of snapshot.entries) {
+    const relPath = normalizeRelativePath(file.relativePath || file.fileName);
+    const folderPath = getParentDirRelativePath(relPath);
     const parsed = parseMarkdownDocument(file.content);
+
     entryInputs.push({
       fileName: file.fileName,
+      relativePath: relPath,
       frontmatter: parsed.frontmatter,
       body: parsed.body,
       parseError: parsed.parseError,
     });
 
-    const fallbackId = file.fileName.replace(/\.md$/i, '').normalize('NFC');
+    // frontmatter 自体が無い非項目ファイル（README.md 等）はエラーにせずスキップ
+    if (parsed.parseError && parsed.frontmatter === null && parsed.parseError.includes('見つかりません')) {
+      continue;
+    }
+
+    const fallbackId = normalizeEntryId(file.fileName.replace(/\.md$/i, ''));
     if (parsed.parseError || !parsed.frontmatter) {
       loadedEntries.push({
+        relativePath: relPath,
+        folderPath,
         fileName: file.fileName,
         id: fallbackId,
         lemma: fallbackId,
         raw: file.content,
         body: parsed.body,
         frontmatter: null,
+        inheritedFromDir: null,
         errors: [parsed.parseError ?? 'frontmatter が不正です'],
       });
       continue;
     }
 
-    const zodRes = entryFrontmatterSchema.safeParse(parsed.frontmatter);
+    const inherited = resolveInheritedFolderDefaults(relPath, folderMapForEntries);
+    const hasInheritedRole = Boolean(inherited.category || inherited.tagGroups.length > 0);
+    if (!isEntryFrontmatterCandidate(parsed.frontmatter, hasInheritedRole)) {
+      continue;
+    }
+
+    const normalizedObj = applyFolderDefaultsAndNormalize(
+      parsed.frontmatter,
+      file.fileName,
+      inherited,
+    );
+    const zodRes = entryFrontmatterSchema.safeParse(normalizedObj);
     if (!zodRes.success) {
-      const rawId = typeof parsed.frontmatter.id === 'string' ? parsed.frontmatter.id : fallbackId;
-      const rawLemma =
-        typeof parsed.frontmatter.lemma === 'string' ? parsed.frontmatter.lemma : rawId;
+      const rawId = typeof normalizedObj.id === 'string' ? normalizedObj.id : fallbackId;
+      const rawLemma = typeof normalizedObj.lemma === 'string' ? normalizedObj.lemma : rawId;
       loadedEntries.push({
+        relativePath: relPath,
+        folderPath,
         fileName: file.fileName,
         id: rawId,
         lemma: rawLemma,
         raw: file.content,
         body: parsed.body,
         frontmatter: null,
+        inheritedFromDir: inherited.inheritedFromDir,
         errors: zodRes.error.issues.map(
           (i) => `${i.path.length > 0 ? `${i.path.join('.')}: ` : ''}${i.message}`,
         ),
       });
     } else {
       loadedEntries.push({
+        relativePath: relPath,
+        folderPath,
         fileName: file.fileName,
         id: zodRes.data.id,
         lemma: zodRes.data.lemma,
         raw: file.content,
         body: parsed.body,
         frontmatter: zodRes.data,
+        inheritedFromDir: inherited.inheritedFromDir,
         errors: [],
       });
     }
@@ -104,15 +180,20 @@ export function buildLoadedProject(snapshot: ProjectSnapshotData): LoadedProject
   const validation = validateProjectData({
     worldConfigRaw,
     worldConfigError,
+    folderConfigs: parsedFolderInputs,
     entries: entryInputs,
     eventFiles: parseYamlFiles(snapshot.events),
     rulesetFiles: parseYamlFiles(snapshot.rulesets),
   });
 
   return {
-    rootPath: snapshot.rootPath,
+    rootPath: snapshot.settingsRootPath,
+    workspaceRoot: snapshot.workspacePath,
+    settingsRoot: snapshot.settingsRootPath,
+    operationMode: snapshot.operationMode,
     sourceKind: snapshot.sourceKind,
     worldConfig: validation.worldConfig,
+    folderConfigs: validation.folderConfigs,
     entries: loadedEntries,
     validation,
   };
@@ -156,7 +237,9 @@ export function filterEntries(
       const haystack = [
         entry.id,
         entry.lemma,
+        entry.relativePath,
         fm?.reading ?? '',
+        fm?.summary ?? '',
         ...(fm?.tags ?? []),
         ...(fm?.synonyms ?? []),
         entry.body,
@@ -244,25 +327,54 @@ export interface NewEntryTemplateParams {
   category: EntryCategory;
   world?: string;
   author?: string;
+  /** 格納先フォルダー相対パス（未指定時はカテゴリ・フォルダー設定から自動解決） */
+  folderDir?: string;
+  rootConfig?: RootShinlapediaConfig | null;
+  folderConfigs?: ReadonlyMap<string, FolderConfig>;
+  /** 小説原稿から作成する場合の出典情報 */
+  novelSource?: {
+    path: string;
+    work?: string;
+    chapter?: string;
+    excerpt?: string;
+  };
 }
 
 /**
- * 新規項目の初期 Markdown（frontmatter + 見出し骨子）を生成する
+ * 新規項目の初期 Markdown（novelaide 互換タグ・格納先相対パス・出典付き）を生成する
  */
 export function createNewEntryTemplate(params: NewEntryTemplateParams): {
   id: string;
   fileName: string;
+  folderDir: string;
+  relativePath: string;
   content: string;
 } {
   const normalizedId = normalizeEntryId(params.id);
   const nowIso = new Date().toISOString();
 
+  const resolvedFolder =
+    params.folderDir !== undefined
+      ? normalizeRelativePath(params.folderDir)
+      : resolveTargetFolderForCategory(
+          params.category,
+          params.rootConfig ?? null,
+          params.folderConfigs ?? new Map(),
+        );
+
+  const fileName = `${normalizedId}.md`;
+  const relativePath = resolvedFolder ? `${resolvedFolder}/${fileName}` : fileName;
+
+  // shinlapedia.yaml を知らない novelaide パネルでも分類できるよう互換タグを付与
+  const compatTags = getNovelaidTagsForCategory(params.category);
+
   const fm: Record<string, unknown> = {
     id: normalizedId,
     lemma: normalizedId,
+    title: normalizedId,
     reading: params.reading?.trim() ?? '',
     category: params.category,
-    tags: [],
+    tags: compatTags,
     status: 'draft',
   };
 
@@ -282,6 +394,14 @@ export function createNewEntryTemplate(params: NewEntryTemplateParams): {
     };
   }
 
+  if (params.novelSource?.path) {
+    const src: Record<string, string> = { path: params.novelSource.path };
+    if (params.novelSource.work) src.work = params.novelSource.work;
+    if (params.novelSource.chapter) src.chapter = params.novelSource.chapter;
+    if (params.novelSource.excerpt) src.excerpt = params.novelSource.excerpt;
+    fm.source = src;
+  }
+
   fm.canon = {
     status: 'draft',
     pinned: false,
@@ -293,10 +413,16 @@ export function createNewEntryTemplate(params: NewEntryTemplateParams): {
     at: nowIso,
   };
 
-  const body = `## 概要\n\n${normalizedId}の設定メモをここに記述します。\n`;
+  const excerptSection = params.novelSource?.excerpt
+    ? `\n## 参照抜粋\n\n> ${params.novelSource.excerpt.replace(/\r?\n/g, '\n> ')}\n`
+    : '';
+  const body = `## 概要\n\n${normalizedId}の設定メモをここに記述します。\n${excerptSection}`;
+
   return {
     id: normalizedId,
-    fileName: `${normalizedId}.md`,
+    fileName,
+    folderDir: resolvedFolder,
+    relativePath,
     content: serializeMarkdownDocument(fm, body),
   };
 }
@@ -311,9 +437,16 @@ export interface SingleEntryValidationResult {
 }
 
 /**
- * 編集中の単一 Markdown 文字列をリアルタイム検証する
+ * 編集中の単一 Markdown 文字列をリアルタイム検証する（フォルダー継承考慮）
  */
-export function validateSingleEntryMarkdown(raw: string): SingleEntryValidationResult {
+export function validateSingleEntryMarkdown(
+  raw: string,
+  options?: {
+    relativePath?: string;
+    fileName?: string;
+    folderConfigs?: ReadonlyMap<string, FolderConfig>;
+  },
+): SingleEntryValidationResult {
   const parsed = parseMarkdownDocument(raw);
   if (parsed.parseError || !parsed.frontmatter) {
     return {
@@ -326,7 +459,15 @@ export function validateSingleEntryMarkdown(raw: string): SingleEntryValidationR
     };
   }
 
-  const zodRes = entryFrontmatterSchema.safeParse(parsed.frontmatter);
+  const relPath = options?.relativePath ?? options?.fileName ?? '';
+  const fileName = options?.fileName ?? relPath.split('/').pop() ?? 'untitled.md';
+  const inherited =
+    relPath && options?.folderConfigs
+      ? resolveInheritedFolderDefaults(relPath, options.folderConfigs)
+      : undefined;
+
+  const normalized = applyFolderDefaultsAndNormalize(parsed.frontmatter, fileName, inherited);
+  const zodRes = entryFrontmatterSchema.safeParse(normalized);
   if (!zodRes.success) {
     return {
       valid: false,
@@ -335,7 +476,7 @@ export function validateSingleEntryMarkdown(raw: string): SingleEntryValidationR
       errors: zodRes.error.issues.map(
         (i) => `${i.path.length > 0 ? `${i.path.join('.')}: ` : ''}${i.message}`,
       ),
-      targetId: typeof parsed.frontmatter.id === 'string' ? parsed.frontmatter.id : null,
+      targetId: typeof normalized.id === 'string' ? normalized.id : null,
       targetFileName: null,
     };
   }

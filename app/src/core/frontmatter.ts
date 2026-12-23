@@ -51,13 +51,30 @@ export function parseMarkdownDocument(raw: string): ParsedMarkdownDocument {
 }
 
 /**
+ * novelaide 流儀に合わせ、未知フィールドは保持しつつ空文字・空配列の任意キーのみ整理する
+ */
+export function cleanFrontmatterObject(
+  frontmatter: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(frontmatter)) {
+    if (value === undefined) continue;
+    if (value === '' && key !== 'reading') continue;
+    if (Array.isArray(value) && value.length === 0) continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/**
  * frontmatter オブジェクトと本文から Markdown 全文をシリアライズする
  */
 export function serializeMarkdownDocument(
   frontmatter: Record<string, unknown>,
   body: string,
 ): string {
-  const yamlStr = YAML.stringify(frontmatter, {
+  const cleaned = cleanFrontmatterObject(frontmatter);
+  const yamlStr = YAML.stringify(cleaned, {
     lineWidth: 0,
     defaultStringType: 'PLAIN',
   }).trimEnd();

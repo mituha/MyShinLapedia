@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Columns2, Eye, FileCode2, RotateCcw, Save } from 'lucide-react';
-import type { WorldConfig } from '@schema';
+import type { FolderConfig, RootShinlapediaConfig } from '@schema';
 import { useSettings } from '../contexts/SettingsContext';
 import { validateSingleEntryMarkdown } from '../core/entry-service';
 import type { EffectiveTheme } from '../core/settings/types';
@@ -12,7 +12,8 @@ export type EditorViewMode = 'view' | 'split' | 'edit';
 interface EntryWorkspaceProps {
   entry: LoadedEntry;
   allEntries: LoadedEntry[];
-  worldConfig: WorldConfig | null;
+  worldConfig: RootShinlapediaConfig | null;
+  folderConfigs: ReadonlyMap<string, FolderConfig>;
   theme: EffectiveTheme;
   mode: EditorViewMode;
   draftRaw: string;
@@ -32,6 +33,7 @@ export function EntryWorkspace({
   entry,
   allEntries,
   worldConfig,
+  folderConfigs,
   theme,
   mode,
   draftRaw,
@@ -47,7 +49,15 @@ export function EntryWorkspace({
   onCreateMissingEntry,
 }: EntryWorkspaceProps) {
   const { settings } = useSettings();
-  const liveValidation = useMemo(() => validateSingleEntryMarkdown(draftRaw), [draftRaw]);
+  const liveValidation = useMemo(
+    () =>
+      validateSingleEntryMarkdown(draftRaw, {
+        relativePath: entry.relativePath,
+        fileName: entry.fileName,
+        folderConfigs,
+      }),
+    [draftRaw, entry.fileName, entry.relativePath, folderConfigs],
+  );
 
   // Ctrl+S / Cmd+S によるクイック保存
   useEffect(() => {
@@ -98,13 +108,18 @@ export function EntryWorkspace({
 
   const previewEntry = useMemo<LoadedEntry>(() => {
     if (!isDirty) return entry;
+    const nextFileName = liveValidation.targetFileName ?? entry.fileName;
+    const nextRelPath = entry.folderPath ? `${entry.folderPath}/${nextFileName}` : nextFileName;
     return {
-      fileName: liveValidation.targetFileName ?? entry.fileName,
+      relativePath: nextRelPath,
+      folderPath: entry.folderPath,
+      fileName: nextFileName,
       id: liveValidation.targetId ?? entry.id,
       lemma: liveValidation.frontmatter?.lemma ?? entry.lemma,
       raw: draftRaw,
       body: liveValidation.body,
       frontmatter: liveValidation.frontmatter,
+      inheritedFromDir: entry.inheritedFromDir,
       errors: liveValidation.errors,
     };
   }, [draftRaw, entry, isDirty, liveValidation]);
@@ -141,7 +156,7 @@ export function EntryWorkspace({
           </div>
 
           <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            entries/{entry.fileName}
+            {entry.relativePath}
           </span>
 
           {isDirty && <span className="dirty-indicator">● 未保存の変更あり</span>}

@@ -1,10 +1,12 @@
-import { Plus, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Folder, FolderTree, List, Plus, Search } from 'lucide-react';
 import {
   CANON_STATUSES,
   CANON_STATUS_LABELS,
   ENTRY_CATEGORIES,
   type CanonStatus,
   type EntryCategory,
+  type FolderConfig,
   type WorldDef,
 } from '@schema';
 import type { EntryFilterOptions } from '../core/entry-service';
@@ -17,6 +19,7 @@ interface EntrySidebarProps {
   dirtyEntryId: string | null;
   filter: EntryFilterOptions;
   worlds: WorldDef[];
+  folderConfigs: ReadonlyMap<string, FolderConfig>;
   onFilterChange: (next: EntryFilterOptions) => void;
   onSelectEntry: (entryId: string) => void;
   onOpenNewEntry: () => void;
@@ -29,10 +32,69 @@ export function EntrySidebar({
   dirtyEntryId,
   filter,
   worlds,
+  folderConfigs,
   onFilterChange,
   onSelectEntry,
   onOpenNewEntry,
 }: EntrySidebarProps) {
+  const [groupByFolder, setGroupByFolder] = useState(true);
+
+  const groupedFolders = useMemo(() => {
+    if (!groupByFolder) return [];
+    const groups = new Map<string, LoadedEntry[]>();
+    for (const entry of entries) {
+      const key = entry.folderPath;
+      const list = groups.get(key) ?? [];
+      list.push(entry);
+      groups.set(key, list);
+    }
+
+    return Array.from(groups.entries())
+      .map(([dir, items]) => {
+        const cfg = folderConfigs.get(dir);
+        return {
+          dir,
+          label: cfg?.label ?? (dir || '（ルート直下）'),
+          order: cfg?.order ?? (dir ? 999 : 0),
+          items,
+        };
+      })
+      .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'ja'));
+  }, [entries, folderConfigs, groupByFolder]);
+
+  const renderEntryButton = (entry: LoadedEntry) => {
+    const fm = entry.frontmatter;
+    const isSelected = entry.id === selectedEntryId;
+    const isDirty = entry.id === dirtyEntryId;
+    const canonStatus = fm?.canon?.status;
+    return (
+      <button
+        key={entry.relativePath}
+        type="button"
+        className={`entry-list-item ${isSelected ? 'selected' : ''}`}
+        onClick={() => onSelectEntry(entry.id)}
+        title={entry.relativePath}
+      >
+        <div className="entry-list-head">
+          <span className="entry-list-lemma">
+            {entry.lemma}
+            {isDirty ? ' *' : ''}
+          </span>
+          {entry.errors.length > 0 && <span className="mini-tag err">要修正</span>}
+        </div>
+        <div className="entry-list-sub">
+          {fm?.category && <span className="mini-tag">{fm.category}</span>}
+          {canonStatus && (
+            <span className={`mini-tag ${canonStatus}`}>
+              {CANON_STATUS_LABELS[canonStatus]}
+            </span>
+          )}
+          {fm?.reading && <span>{fm.reading}</span>}
+        </div>
+      </button>
+    );
+  };
+
   return (
     <div className="sidebar-inner">
       <div className="sidebar-top">
@@ -40,11 +102,20 @@ export function EntrySidebar({
           <button
             type="button"
             className="btn btn-primary"
-            style={{ width: '100%', justifyContent: 'center' }}
+            style={{ flex: 1, justifyContent: 'center' }}
             onClick={onOpenNewEntry}
           >
             <Plus size={15} />
             新規項目を作成
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setGroupByFolder((prev) => !prev)}
+            title={groupByFolder ? 'フラット一覧に切替' : 'フォルダー階層表示に切替'}
+            aria-label="表示形式切替"
+          >
+            {groupByFolder ? <FolderTree size={14} /> : <List size={14} />}
           </button>
         </div>
 
@@ -119,6 +190,7 @@ export function EntrySidebar({
           <span>
             表示: {entries.length} / {totalCount} 件
           </span>
+          <span>{groupByFolder ? '階層表示' : 'フラット'}</span>
         </div>
       </div>
 
@@ -127,38 +199,19 @@ export function EntrySidebar({
           <div style={{ padding: '1rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
             条件に一致する項目がありません。
           </div>
+        ) : groupByFolder ? (
+          groupedFolders.map((group) => (
+            <div key={group.dir || '__root__'} className="folder-group">
+              <div className="folder-group-header" title={group.dir || '設定ルート直下'}>
+                <Folder size={13} />
+                <span className="folder-group-label">{group.label}</span>
+                <span className="folder-group-count">{group.items.length}</span>
+              </div>
+              <div className="folder-group-items">{group.items.map(renderEntryButton)}</div>
+            </div>
+          ))
         ) : (
-          entries.map((entry) => {
-            const fm = entry.frontmatter;
-            const isSelected = entry.id === selectedEntryId;
-            const isDirty = entry.id === dirtyEntryId;
-            const canonStatus = fm?.canon?.status;
-            return (
-              <button
-                key={entry.fileName}
-                type="button"
-                className={`entry-list-item ${isSelected ? 'selected' : ''}`}
-                onClick={() => onSelectEntry(entry.id)}
-              >
-                <div className="entry-list-head">
-                  <span className="entry-list-lemma">
-                    {entry.lemma}
-                    {isDirty ? ' *' : ''}
-                  </span>
-                  {entry.errors.length > 0 && <span className="mini-tag err">要修正</span>}
-                </div>
-                <div className="entry-list-sub">
-                  {fm?.category && <span className="mini-tag">{fm.category}</span>}
-                  {canonStatus && (
-                    <span className={`mini-tag ${canonStatus}`}>
-                      {CANON_STATUS_LABELS[canonStatus]}
-                    </span>
-                  )}
-                  {fm?.reading && <span>{fm.reading}</span>}
-                </div>
-              </button>
-            );
-          })
+          entries.map(renderEntryButton)
         )}
       </div>
     </div>

@@ -38,5 +38,7 @@ export interface MyShinLapediaSettings {
   editorWordWrap: 'on' | 'off';
   defaultViewMode: DefaultViewMode;
   autoSaveSeconds: number;
+  // プロジェクトごとの明示指定設定ルートマップ（正規化ワークスペースパス → 設定ルートパス）
+  projectSettingsRootMap?: Record<string, string>;
   [key: string]: unknown;
 }

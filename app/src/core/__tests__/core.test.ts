@@ -15,20 +15,24 @@ import {
 } from '../markdown-bridge';
 
 describe('app/src/core', () => {
-  it('frontmatter のシリアライズとパースが往復できる', () => {
+  it('frontmatter のシリアライズとパースが未知フィールドを保持して往復できる', () => {
     const md = serializeMarkdownDocument(
       {
         id: 'テスト都市',
         lemma: 'テスト都市',
         reading: 'てすととし',
         category: '地名',
-        generated: { by: 'tester', at: '2026-12-16T12:00:00+09:00' },
+        custom_note: '保持されるべき未知属性',
+        empty_optional: '',
+        generated: { by: 'tester', at: '2026-12-23T12:00:00+09:00' },
       },
       '## 概要\n\n本文テキスト。',
     );
     const parsed = parseMarkdownDocument(md);
     expect(parsed.parseError).toBeUndefined();
     expect(parsed.frontmatter?.id).toBe('テスト都市');
+    expect(parsed.frontmatter?.custom_note).toBe('保持されるべき未知属性');
+    expect('empty_optional' in (parsed.frontmatter ?? {})).toBe(false);
     expect(parsed.body).toContain('本文テキスト。');
   });
 
@@ -55,23 +59,33 @@ describe('app/src/core', () => {
     expect(parsedUrl).toEqual({ kind: 'entry', targetId: '首都' });
   });
 
-  it('createNewEntryTemplate と validateSingleEntryMarkdown が整合して動作する', () => {
+  it('createNewEntryTemplate が格納フォルダー・novelaide互換タグ・小説出典を自動生成する', () => {
     const created = createNewEntryTemplate({
-      id: '魔導評議会',
-      reading: 'まどうひょうぎかい',
-      category: '組織',
+      id: 'アリス',
+      reading: 'ありす',
+      category: '人物',
       world: 'arcadia',
+      folderConfigs: new Map([['キャラ', { category: '人物', order: 1 }]]),
+      novelSource: {
+        path: 'chapters/01_第一話.md',
+        excerpt: '銀髪の少女が門をくぐった。',
+      },
     });
-    expect(created.fileName).toBe('魔導評議会.md');
+    expect(created.relativePath).toBe('キャラ/アリス.md');
+    expect(created.content).toContain('character');
+    expect(created.content).toContain('chapters/01_第一話.md');
 
-    const validation = validateSingleEntryMarkdown(created.content);
+    const validation = validateSingleEntryMarkdown(created.content, {
+      relativePath: created.relativePath,
+      fileName: created.fileName,
+    });
     expect(validation.valid).toBe(true);
-    expect(validation.targetId).toBe('魔導評議会');
-    expect(validation.targetFileName).toBe('魔導評議会.md');
+    expect(validation.targetId).toBe('アリス');
+    expect(validation.frontmatter?.canon?.publishable).toBe(false);
   });
 
-  it('buildLoadedProject / filterEntries / collectBacklinks が連携して動作する', () => {
-    const worldYaml = `
+  it('buildLoadedProject が階層フォルダー・継承・READMEスキップ・被リンクを正しく構築する', () => {
+    const rootConfigYaml = `
 schema_version: "0.1"
 title: テスト世界
 default_world: w1
@@ -79,38 +93,49 @@ worlds:
   - id: w1
     name: 世界1
 `;
+    const folderYaml = `
+label: 地名・舞台
+category: 地名
+tagGroups: [location]
+defaults:
+  world: w1
+`;
     const kingdom = createNewEntryTemplate({
       id: '王国',
       reading: 'おうこく',
       category: '地名',
       world: 'w1',
+      folderDir: '地名',
     });
+    // category と world を省略して親フォルダーから継承する項目
     const cityMd = `---
 id: 魔法学園都市
 lemma: 魔法学園都市
 reading: まほうがくえんとし
-category: 地名
-tags: [街, 魔法]
-world: w1
+tags: [location, 街, 魔法]
 place:
   within: 王国
 canon:
   status: canon
 generated:
   by: tester
-  at: "2026-12-16T12:00:00+09:00"
+  at: "2026-12-23T12:00:00+09:00"
 ---
 
 [[王国]]の北にある都市。
 `;
 
     const project = buildLoadedProject({
-      rootPath: 'mem://test',
+      workspacePath: 'mem://test',
+      settingsRootPath: 'mem://test',
+      operationMode: 'standalone',
       sourceKind: 'bundled-sample',
-      worldYaml,
+      rootConfigYaml,
+      folderConfigs: [{ dirRelativePath: '地名', content: folderYaml }],
       entries: [
-        { fileName: kingdom.fileName, content: kingdom.content },
-        { fileName: '魔法学園都市.md', content: cityMd },
+        { relativePath: 'README.md', fileName: 'README.md', content: '# メモ' },
+        { relativePath: kingdom.relativePath, fileName: kingdom.fileName, content: kingdom.content },
+        { relativePath: '地名/魔法学園都市.md', fileName: '魔法学園都市.md', content: cityMd },
       ],
       events: [],
       rulesets: [],
@@ -118,6 +143,12 @@ generated:
 
     expect(project.validation.errors).toHaveLength(0);
     expect(project.entries).toHaveLength(2);
+
+    const city = project.entries.find((e) => e.id === '魔法学園都市');
+    expect(city?.relativePath).toBe('地名/魔法学園都市.md');
+    expect(city?.frontmatter?.category).toBe('地名');
+    expect(city?.frontmatter?.world).toBe('w1');
+    expect(city?.inheritedFromDir).toBe('地名');
 
     const filtered = filterEntries(
       project.entries,

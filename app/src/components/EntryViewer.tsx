@@ -13,15 +13,17 @@ import {
   FIELD_LEVEL_LABELS,
   formatTimeSpan,
   getEntryAuthor,
+  getEntrySources,
   getEntryUpdatedDate,
   getPlaceRelationLabel,
+  isAiSource,
   normalizeEntryId,
   normalizeEntryWorlds,
   personProfileRows,
   RELATION_TYPE_LABELS,
   resolveEntryFields,
   type CalendarDef,
-  type WorldConfig,
+  type RootShinlapediaConfig,
 } from '@schema';
 import { useSettings } from '../contexts/SettingsContext';
 import { collectBacklinks } from '../core/entry-service';
@@ -36,7 +38,7 @@ import type { LoadedEntry } from '../core/types';
 interface EntryViewerProps {
   entry: LoadedEntry;
   allEntries: LoadedEntry[];
-  worldConfig: WorldConfig | null;
+  worldConfig: RootShinlapediaConfig | null;
   theme: EffectiveTheme;
   onNavigateEntry: (targetId: string) => void;
   onCreateMissingEntry: (targetId: string) => void;
@@ -147,6 +149,7 @@ export function EntryViewer({
   const hasFields = resolvedFields.length > 0;
   const author = fm ? getEntryAuthor(fm) : undefined;
   const updatedDate = fm ? getEntryUpdatedDate(fm) : '';
+  const sources = fm ? getEntrySources(fm) : [];
 
   return (
     <div className="viewer-scroll">
@@ -202,11 +205,24 @@ export function EntryViewer({
             ))}
           </div>
 
-          {(author || updatedDate || fm?.canon?.note) && (
+          {(author || updatedDate || entry.inheritedFromDir || sources.length > 0 || fm?.canon?.note) && (
             <div style={{ marginTop: '0.55rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               {author && <span>記録者: {author}</span>}
               {author && updatedDate && <span> ／ </span>}
               {updatedDate && <span>更新: {updatedDate}</span>}
+              {(author || updatedDate) && entry.folderPath && <span> ／ </span>}
+              {entry.folderPath && <span>フォルダー: {entry.folderPath}</span>}
+              {entry.inheritedFromDir && (
+                <span>（{entry.inheritedFromDir}/shinlapedia.yaml から既定値を継承）</span>
+              )}
+              {sources.map((src, idx) => (
+                <div key={idx}>
+                  出典:{' '}
+                  {isAiSource(src)
+                    ? `${src.generator} (${src.model})`
+                    : [src.work, src.chapter, src.path, src.url].filter(Boolean).join(' / ')}
+                </div>
+              ))}
               {fm?.canon?.note && <div>正史メモ: {fm.canon.note}</div>}
             </div>
           )}
