@@ -7,10 +7,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            project::discover_settings_roots,
             project::load_project_snapshot,
             project::write_entry_file,
             project::delete_entry_file,
+            project::init_settings_folder,
             project::create_world_project,
+            project::resolve_system_cache_dir,
+            project::list_novel_sources,
+            project::read_novel_source,
             project::resolve_sample_world_path,
             settings::load_settings,
             settings::save_settings,
