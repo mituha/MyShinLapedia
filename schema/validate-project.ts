@@ -1,6 +1,8 @@
 import {
+  applyFolderDefaultsAndNormalize,
   ENTRY_TAG_ALIASES,
   entryFrontmatterSchema,
+  isEntryFrontmatterCandidate,
   normalizeEntryId,
   type EntryFrontmatter,
 } from './entry.js';
@@ -10,16 +12,20 @@ import {
   fieldLevelToRank,
   resolveEntryFields,
 } from './fields.js';
+import {
+  folderConfigSchema,
+  normalizeRelativePath,
+  resolveInheritedFolderDefaults,
+  rootShinlapediaConfigSchema,
+  SHINLAPEDIA_CONFIG_FILE,
+  type FolderConfig,
+  type RootShinlapediaConfig,
+} from './folder.js';
 import { extractReferences } from './links.js';
 import { isKnownPlaceRelation } from './place.js';
 import { rulesetSchema, type Ruleset } from './ruleset.js';
 import { normalizeTimePoints, toAbsoluteYear } from './time.js';
-import {
-  normalizeEntryWorlds,
-  worldConfigSchema,
-  type CalendarDef,
-  type WorldConfig,
-} from './world.js';
+import { normalizeEntryWorlds, type CalendarDef } from './world.js';
 
 export type ValidationSeverity = 'error' | 'warning' | 'info';
 
@@ -33,8 +39,17 @@ export interface ValidationIssue {
 
 export interface ProjectEntryInput {
   fileName: string;
+  /** 設定ルートからの相対パス（省略時は fileName を使用） */
+  relativePath?: string;
   frontmatter: unknown;
   body: string;
+  parseError?: string;
+}
+
+export interface ProjectFolderConfigInput {
+  /** 設定ルートからのフォルダー相対パス（ルート自身は ""） */
+  dirRelativePath: string;
+  data: unknown;
   parseError?: string;
 }
 
@@ -47,14 +62,25 @@ export interface ProjectYamlFileInput {
 export interface ProjectValidationInput {
   worldConfigRaw: unknown;
   worldConfigError?: string;
+  folderConfigs?: ProjectFolderConfigInput[];
   entries: ProjectEntryInput[];
   eventFiles?: ProjectYamlFileInput[];
   rulesetFiles?: ProjectYamlFileInput[];
 }
 
+export interface ValidatedEntryRecord {
+  fileName: string;
+  relativePath: string;
+  frontmatter: EntryFrontmatter;
+  body: string;
+  inheritedFromDir: string | null;
+}
+
 export interface ProjectValidationResult {
-  worldConfig: WorldConfig | null;
-  validEntries: Array<{ fileName: string; frontmatter: EntryFrontmatter; body: string }>;
+  worldConfig: RootShinlapediaConfig | null;
+  folderConfigs: Map<string, FolderConfig>;
+  validEntries: ValidatedEntryRecord[];
+  skippedFiles: string[];
   eventFiles: Array<{ fileName: string; data: EventFile }>;
   rulesets: Array<{ fileName: string; data: Ruleset }>;
   errors: ValidationIssue[];
@@ -63,6 +89,8 @@ export interface ProjectValidationResult {
   missingLinks: string[];
   stats: {
     entryCount: number;
+    skippedCount: number;
+    folderConfigCount: number;
     eventCount: number;
     rulesetCount: number;
     totalLinks: number;
@@ -70,7 +98,9 @@ export interface ProjectValidationResult {
   };
 }
 
-function formatZodIssues(issues: ReadonlyArray<{ path: (string | number)[]; message: string }>): string[] {
+function formatZodIssues(
+  issues: ReadonlyArray<{ path: (string | number)[]; message: string }>,
+): string[] {
   return issues.map((i) => {
     const p = i.path.length > 0 ? `${i.path.join('.')}: ` : '';
     return `${p}${i.message}`;
@@ -79,34 +109,69 @@ function formatZodIssues(issues: ReadonlyArray<{ path: (string | number)[]; mess
 
 /**
  * プロジェクト全体データを Node 非依存で検証する（CLI とデスクトップアプリで共有）
+ * - shinlapedia.yaml（ルート＋サブフォルダー継承）・再帰走査・novelaide 設定 md 互換に対応
  */
 export function validateProjectData(input: ProjectValidationInput): ProjectValidationResult {
   const errors: ValidationIssue[] = [];
   const warnings: ValidationIssue[] = [];
   const infos: ValidationIssue[] = [];
+  const folderConfigs = new Map<string, FolderConfig>();
 
-  // 1. world.yaml 検証
-  let worldConfig: WorldConfig | null = null;
+  // 1. ルート shinlapedia.yaml 検証
+  let worldConfig: RootShinlapediaConfig | null = null;
   if (input.worldConfigError) {
     errors.push({
       severity: 'error',
-      code: 'WORLD_YAML_PARSE',
-      file: 'world.yaml',
+      code: 'ROOT_CONFIG_PARSE',
+      file: SHINLAPEDIA_CONFIG_FILE,
       message: input.worldConfigError,
     });
   } else {
-    const parsed = worldConfigSchema.safeParse(input.worldConfigRaw);
+    const parsed = rootShinlapediaConfigSchema.safeParse(input.worldConfigRaw);
     if (!parsed.success) {
       for (const msg of formatZodIssues(parsed.error.issues)) {
         errors.push({
           severity: 'error',
-          code: 'WORLD_YAML_SCHEMA',
-          file: 'world.yaml',
+          code: 'ROOT_CONFIG_SCHEMA',
+          file: SHINLAPEDIA_CONFIG_FILE,
           message: msg,
         });
       }
     } else {
       worldConfig = parsed.data;
+      folderConfigs.set('', parsed.data);
+    }
+  }
+
+  // 1.5. サブフォルダー shinlapedia.yaml 検証
+  for (const fc of input.folderConfigs ?? []) {
+    const dirNorm = normalizeRelativePath(fc.dirRelativePath);
+    const fileLabel = dirNorm
+      ? `${dirNorm}/${SHINLAPEDIA_CONFIG_FILE}`
+      : SHINLAPEDIA_CONFIG_FILE;
+    if (!dirNorm) continue; // ルートは上で検証済み
+
+    if (fc.parseError) {
+      errors.push({
+        severity: 'error',
+        code: 'FOLDER_CONFIG_PARSE',
+        file: fileLabel,
+        message: fc.parseError,
+      });
+      continue;
+    }
+    const parsed = folderConfigSchema.safeParse(fc.data);
+    if (!parsed.success) {
+      for (const msg of formatZodIssues(parsed.error.issues)) {
+        errors.push({
+          severity: 'error',
+          code: 'FOLDER_CONFIG_SCHEMA',
+          file: fileLabel,
+          message: msg,
+        });
+      }
+    } else {
+      folderConfigs.set(dirNorm, parsed.data);
     }
   }
 
@@ -115,14 +180,13 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
     (worldConfig?.calendars ?? []).map((c) => [c.id, c]),
   );
 
-  // 世界の default_calendar が定義済みか確認
   if (worldConfig) {
     for (const w of worldConfig.worlds) {
       if (w.default_calendar && !calendarsById.has(w.default_calendar)) {
         warnings.push({
           severity: 'warning',
           code: 'UNKNOWN_DEFAULT_CALENDAR',
-          file: 'world.yaml',
+          file: SHINLAPEDIA_CONFIG_FILE,
           message: `世界 "${w.id}" の default_calendar "${w.default_calendar}" が calendars に定義されていません`,
         });
       }
@@ -207,45 +271,87 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
     }
   }
 
-  // 4. entries/*.md の Zod スキーマ検証
-  const validEntries: Array<{ fileName: string; frontmatter: EntryFrontmatter; body: string }> = [];
+  // 4. 再帰走査した Markdown の項目判定・継承マージ・Zod スキーマ検証
+  const validEntries: ValidatedEntryRecord[] = [];
+  const skippedFiles: string[] = [];
+
   for (const entry of input.entries) {
+    const relPath = normalizeRelativePath(entry.relativePath ?? entry.fileName);
+
+    // YAML 構文エラーがある場合は明確にエラー（frontmatter 自体が無い README.md 等はスキップ）
     if (entry.parseError) {
+      if (entry.frontmatter === null && entry.parseError.includes('見つかりません')) {
+        skippedFiles.push(relPath);
+        continue;
+      }
       errors.push({
         severity: 'error',
         code: 'ENTRY_FRONTMATTER_PARSE',
-        file: `entries/${entry.fileName}`,
+        file: relPath,
         message: entry.parseError,
       });
       continue;
     }
-    const parsed = entryFrontmatterSchema.safeParse(entry.frontmatter);
+
+    const inherited = resolveInheritedFolderDefaults(relPath, folderConfigs);
+    const hasInheritedRole = Boolean(inherited.category || inherited.tagGroups.length > 0);
+    if (!isEntryFrontmatterCandidate(entry.frontmatter, hasInheritedRole)) {
+      skippedFiles.push(relPath);
+      continue;
+    }
+
+    const rawCategory =
+      typeof entry.frontmatter.category === 'string' ? entry.frontmatter.category : undefined;
+    const normalizedObj = applyFolderDefaultsAndNormalize(
+      entry.frontmatter,
+      entry.fileName,
+      inherited,
+    );
+
+    const parsed = entryFrontmatterSchema.safeParse(normalizedObj);
     if (!parsed.success) {
       for (const msg of formatZodIssues(parsed.error.issues)) {
         errors.push({
           severity: 'error',
           code: 'ENTRY_SCHEMA',
-          file: `entries/${entry.fileName}`,
+          file: relPath,
           message: msg,
         });
       }
     } else {
       validEntries.push({
         fileName: entry.fileName,
+        relativePath: relPath,
         frontmatter: parsed.data,
         body: entry.body,
+        inheritedFromDir: inherited.inheritedFromDir,
       });
+
+      // 移動時のカテゴリ不一致通知（項目明示カテゴリは自動改変せず info 通知）
+      if (
+        rawCategory &&
+        inherited.nearestFolderCategory &&
+        rawCategory !== inherited.nearestFolderCategory
+      ) {
+        infos.push({
+          severity: 'info',
+          code: 'CATEGORY_FOLDER_MISMATCH',
+          file: relPath,
+          entryId: parsed.data.id,
+          message: `項目のカテゴリ「${rawCategory}」が配置先フォルダーの既定カテゴリ「${inherited.nearestFolderCategory}」と異なります`,
+        });
+      }
     }
   }
 
   // 5. ID 一致・重複・NFC・個別整合チェック
-  const idToFile = new Map<string, string>();
-  const lemmaToFile = new Map<string, string>();
+  const idToPath = new Map<string, string>();
+  const lemmaToPath = new Map<string, string>();
   const entryById = new Map<string, EntryFrontmatter>();
 
   for (const entry of validEntries) {
     const fm = entry.frontmatter;
-    const relPath = `entries/${entry.fileName}`;
+    const relPath = entry.relativePath;
     const normalizedFileName = entry.fileName.normalize('NFC');
     const expectedFileName = `${fm.id}.md`;
 
@@ -260,39 +366,39 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
     }
 
     if (normalizedFileName !== expectedFileName) {
-      errors.push({
-        severity: 'error',
+      warnings.push({
+        severity: 'warning',
         code: 'FILENAME_ID_MISMATCH',
         file: relPath,
         entryId: fm.id,
-        message: `frontmatter.id ("${fm.id}") とファイル名 ("${entry.fileName}") が一致しません`,
+        message: `frontmatter.id ("${fm.id}") とファイル名 ("${entry.fileName}") が異なります`,
       });
     }
 
-    if (idToFile.has(fm.id)) {
+    if (idToPath.has(fm.id)) {
       errors.push({
         severity: 'error',
         code: 'DUPLICATE_ID',
         file: relPath,
         entryId: fm.id,
-        message: `id "${fm.id}" が ${idToFile.get(fm.id)} と重複しています`,
+        message: `id "${fm.id}" が ${idToPath.get(fm.id)} と重複しています`,
       });
     } else {
-      idToFile.set(fm.id, entry.fileName);
+      idToPath.set(fm.id, relPath);
       entryById.set(fm.id, fm);
     }
 
     const normLemma = normalizeEntryId(fm.lemma);
-    if (lemmaToFile.has(normLemma)) {
+    if (lemmaToPath.has(normLemma)) {
       errors.push({
         severity: 'error',
         code: 'DUPLICATE_LEMMA',
         file: relPath,
         entryId: fm.id,
-        message: `lemma "${fm.lemma}" が ${lemmaToFile.get(normLemma)} と重複しています`,
+        message: `lemma "${fm.lemma}" が ${lemmaToPath.get(normLemma)} と重複しています`,
       });
     } else {
-      lemmaToFile.set(normLemma, entry.fileName);
+      lemmaToPath.set(normLemma, relPath);
     }
 
     if (!fm.reading) {
@@ -305,7 +411,16 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
       });
     }
 
-    // タグ表記ゆれ警告
+    if (!fm.generated?.at && !fm.updated_at) {
+      warnings.push({
+        severity: 'warning',
+        code: 'MISSING_UPDATED_AT',
+        file: relPath,
+        entryId: fm.id,
+        message: 'generated.at または updated_at が未設定です',
+      });
+    }
+
     for (const tag of fm.tags) {
       const canonical = ENTRY_TAG_ALIASES[tag];
       if (canonical) {
@@ -319,7 +434,6 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
       }
     }
 
-    // world 参照チェック
     if (worldConfig) {
       const worlds = normalizeEntryWorlds(fm.world);
       for (const wId of worlds) {
@@ -329,13 +443,12 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
             code: 'UNKNOWN_WORLD',
             file: relPath,
             entryId: fm.id,
-            message: `world "${wId}" は world.yaml に定義されていません`,
+            message: `world "${wId}" は ${SHINLAPEDIA_CONFIG_FILE} に定義されていません`,
           });
         }
       }
     }
 
-    // relations 自己参照・重複チェック
     if (fm.relations) {
       const seenTargets = new Set<string>();
       for (const rel of fm.relations) {
@@ -349,7 +462,6 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
             message: `relations[].target に自分自身（${rel.target}）は指定できません`,
           });
         }
-        // valid が異なる期間であれば同一ターゲットへの複数関係は許容するため、valid 無し重複のみ警告
         if (!rel.valid) {
           if (seenTargets.has(targetId)) {
             warnings.push({
@@ -365,7 +477,6 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
       }
     }
 
-    // time 暦参照・年代逆転チェック
     if (fm.time) {
       const defaultCal = worldConfig?.worlds.find(
         (w) => w.id === (normalizeEntryWorlds(fm.world, worldConfig.default_world)[0] ?? ''),
@@ -381,7 +492,7 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
             code: 'UNKNOWN_CALENDAR',
             file: relPath,
             entryId: fm.id,
-            message: `time の暦 "${pt.calendar}" は world.yaml に定義されていません`,
+            message: `time の暦 "${pt.calendar}" は ${SHINLAPEDIA_CONFIG_FILE} に定義されていません`,
           });
         }
       }
@@ -411,15 +522,14 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
     }
   }
 
-  // 6. 項目間グラフ検証（place.within 循環・相対関係・リンク集計・ルールセット条件）
+  // 6. 項目間グラフ検証
   const missingLinkSet = new Set<string>();
   let totalLinks = 0;
 
   for (const entry of validEntries) {
     const fm = entry.frontmatter;
-    const relPath = `entries/${entry.fileName}`;
+    const relPath = entry.relativePath;
 
-    // place.within 循環参照＆存在チェック
     if (fm.place?.within) {
       const withinId = normalizeEntryId(fm.place.within);
       if (!entryById.has(withinId)) {
@@ -451,7 +561,6 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
       }
     }
 
-    // place.relative チェック
     for (const rel of fm.place?.relative ?? []) {
       if (!isKnownPlaceRelation(rel.relation)) {
         warnings.push({
@@ -482,7 +591,6 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
       }
     }
 
-    // 内部リンク集計
     const refs = extractReferences(entry.body);
     const linkTargets = [
       ...refs.links.map((l) => l.target),
@@ -492,12 +600,11 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
     ];
     for (const target of linkTargets) {
       totalLinks++;
-      if (!idToFile.has(target) && !lemmaToFile.has(target)) {
+      if (!idToPath.has(target) && !lemmaToPath.has(target)) {
         missingLinkSet.add(target);
       }
     }
 
-    // ルールセットの場（fields）条件評価
     if (rulesets.length > 0) {
       const resolvedFields = resolveEntryFields(fm.id, entryById);
       const fieldRankMap = new Map(
@@ -562,7 +669,9 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
 
   return {
     worldConfig,
+    folderConfigs,
     validEntries,
+    skippedFiles,
     eventFiles,
     rulesets,
     errors,
@@ -571,6 +680,8 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
     missingLinks,
     stats: {
       entryCount: validEntries.length,
+      skippedCount: skippedFiles.length,
+      folderConfigCount: folderConfigs.size,
       eventCount,
       rulesetCount: rulesets.length,
       totalLinks,

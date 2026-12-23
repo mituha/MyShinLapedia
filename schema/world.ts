@@ -65,29 +65,34 @@ export const worldDefSchema = z.object({
 export type WorldDef = z.infer<typeof worldDefSchema>;
 
 /**
- * プロジェクトルート world.yaml のスキーマ
+ * プロジェクト設定（shinlapedia.yaml ルート）の基本オブジェクトスキーマ
  */
-export const worldConfigSchema = z
-  .object({
-    schema_version: z.string().min(1).default('0.1'),
-    title: z.string().min(1, 'title は必須です'),
-    subtitle: z.string().optional().default(''),
-    description: z.string().optional().default(''),
-    author: z
-      .object({
-        name: z.string().min(1, 'author.name は必須です'),
-        description: z.string().optional().default(''),
-      })
-      .optional(),
-    /** プロジェクトの既定世界 ID（項目の world 省略時に採用） */
-    default_world: z.string().min(1, 'default_world は必須です'),
-    /** プロジェクトに含まれる世界定義（1件以上） */
-    worlds: z.array(worldDefSchema).min(1, 'worlds は 1 件以上定義してください'),
-    /** プロジェクトで利用する暦定義（世界・国家・宗教ごと） */
-    calendars: z.array(calendarDefSchema).optional().default([]),
-    /** 将来の生成機能用シード値（任意） */
-    seed: z.union([z.string().min(1), z.number()]).optional(),
-  })
+export const worldConfigBaseObjectSchema = z.object({
+  schema_version: z.string().min(1).default('0.1'),
+  title: z.string().min(1, 'title は必須です'),
+  subtitle: z.string().optional().default(''),
+  description: z.string().optional().default(''),
+  author: z
+    .object({
+      name: z.string().min(1, 'author.name は必須です'),
+      description: z.string().optional().default(''),
+    })
+    .optional(),
+  /** プロジェクトの既定世界 ID（項目の world 省略時に採用） */
+  default_world: z.string().min(1, 'default_world は必須です'),
+  /** プロジェクトに含まれる世界定義（1件以上） */
+  worlds: z.array(worldDefSchema).min(1, 'worlds は 1 件以上定義してください'),
+  /** プロジェクトで利用する暦定義（世界・国家・宗教ごと） */
+  calendars: z.array(calendarDefSchema).optional().default([]),
+  /** 将来の生成機能用シード値（任意） */
+  seed: z.union([z.string().min(1), z.number()]).optional(),
+});
+
+/**
+ * プロジェクトルート設定スキーマ（世界・暦定義の整合検証付き）
+ */
+export const worldConfigSchema = worldConfigBaseObjectSchema
+  .passthrough()
   .refine((cfg) => cfg.worlds.some((w) => w.id === cfg.default_world), {
     message: 'default_world は worlds 内に定義されている世界 ID を指定してください',
     path: ['default_world'],

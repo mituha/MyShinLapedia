@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { entryCanonSchema } from './canon.js';
 import { entryFieldsSchema } from './fields.js';
-import { entryRelationSchema, personProfileSchema } from './person.js';
+import type { InheritedFolderSettings } from './folder.js';
+import { entryRelationSchema, personProfileSchema, type EntryRelation } from './person.js';
 import { entryPlaceSchema } from './place.js';
 import { entryTimeSchema } from './time.js';
 import { entryWorldSchema } from './world.js';
@@ -60,7 +61,7 @@ export const entryIdSchema = z
   });
 
 /**
- * 自作品からの取り込み出典
+ * 自作品・小説原稿からの取り込み出典
  */
 export const importSourceSchema = z
   .object({
@@ -68,19 +69,26 @@ export const importSourceSchema = z
     url: z.string().url('source.url は有効な URL を指定してください').optional(),
     repo: z.string().min(1).optional(),
     path: z.string().min(1).optional(),
+    /** 小説の話数・章名など */
+    chapter: z.string().min(1).optional(),
+    /** 参照抜粋メモ */
+    excerpt: z.string().min(1).optional(),
   })
-  .refine((v) => Boolean(v.work || v.url || v.repo), {
-    message: '出典には work / url / repo のいずれか 1 つ以上を指定してください',
+  .passthrough()
+  .refine((v) => Boolean(v.work || v.url || v.repo || v.path), {
+    message: '出典には work / url / repo / path のいずれか 1 つ以上を指定してください',
   });
 
 /**
  * AI タスクによる生成出典
  */
-export const aiSourceSchema = z.object({
-  generator: z.string().min(1, 'source.generator は必須です'),
-  model: z.string().min(1, 'source.model は必須です'),
-  prompt_version: z.string().min(1).optional(),
-});
+export const aiSourceSchema = z
+  .object({
+    generator: z.string().min(1, 'source.generator は必須です'),
+    model: z.string().min(1, 'source.model は必須です'),
+    prompt_version: z.string().min(1).optional(),
+  })
+  .passthrough();
 
 export const entrySourceSchema = z.union([importSourceSchema, aiSourceSchema]);
 export type EntrySource = z.infer<typeof entrySourceSchema>;
@@ -114,7 +122,7 @@ const dateStringSchema = z.preprocess(
 );
 
 /**
- * 推奨タグ一覧（ShinLapedia から継承。統制外タグも許容）
+ * 推奨タグ一覧（ShinLapedia から継承。統制外タグ・novelaide 互換タグも許容）
  */
 export const ENTRY_TAGS = [
   'ダンジョン', '探索者', '探索', '魔法', 'スキル', '役職', 'ステータス', '状態異常',
@@ -147,8 +155,21 @@ export const entryTagSchema = z
   .regex(/^[^/\\:*?"<>|#\s]+$/, 'tag に禁止文字（/ \\ : * ? " < > | # 空白）は使えません');
 
 /**
- * MyShinLapedia 項目 frontmatter スキーマ（schema-v0.1 準拠）
- * - ShinLapedia 互換項目をそのまま土台とし、place / time / fields / canon と relations[].valid を任意拡張
+ * 文字列または文字列配列を string[] に正規化する（novelaide 互換用）
+ */
+const stringOrArrayToStringArray = z.preprocess((value) => {
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return value;
+}, z.array(z.string().min(1)));
+
+/**
+ * MyShinLapedia 項目 frontmatter スキーマ（schema-v0.1 + Issue #1 novelaide 互換上位集合）
+ * - .passthrough() により novelaide のカスタム属性や未知フィールドを削除・変換せずそのまま保持する
  */
 export const entryFrontmatterSchema = z
   .object({
@@ -160,36 +181,192 @@ export const entryFrontmatterSchema = z
         message: `category は統制語彙（${ENTRY_CATEGORIES.join(' / ')}）のいずれかを指定してください`,
       }),
     }),
-    tags: z.array(entryTagSchema).optional().default([]),
+    tags: z.preprocess((value) => {
+      if (typeof value === 'string') {
+        return value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+      return value;
+    }, z.array(entryTagSchema).optional().default([])),
     synonyms: z.array(z.string().min(1)).optional().default([]),
     antonyms: z.array(z.string().min(1)).optional().default([]),
     status: z.enum(['published', 'draft']).default('draft'),
-    /** 旧著者表記（自由文字列へ一般化） */
     author: z.string().min(1).optional(),
-    /** 世界 ID（省略時は world.yaml の default_world、単一または複数指定可） */
     world: entryWorldSchema.optional(),
-    /** 人物記事フォーマット: プロフィール表データ */
     profile: personProfileSchema.optional(),
-    /** 関係リスト（有効期間 valid を任意拡張） */
     relations: z.array(entryRelationSchema).optional(),
-    /** MyShinLapedia 拡張 1: 場所（包含・相対関係・任意座標） */
     place: entryPlaceSchema.optional(),
-    /** MyShinLapedia 拡張 2: 時間（存在期間・複数暦） */
     time: entryTimeSchema.optional(),
-    /** MyShinLapedia 拡張 3: 場（魔力・迷宮濃度等） */
     fields: entryFieldsSchema.optional(),
-    /** MyShinLapedia 拡張 4: 正史・確度・保護・公開可否 */
     canon: entryCanonSchema.optional(),
     source: entrySourceSchema.optional(),
     sources: z.array(entrySourceSchema).optional().default([]),
     generated: entryGeneratedSchema.optional(),
     updated_at: dateStringSchema.optional(),
+    // novelaide 設定 md 互換フィールド群
+    title: z.string().min(1).optional(),
+    name: z.string().min(1).optional(),
+    summary: z.string().optional(),
+    tagGroups: stringOrArrayToStringArray.optional(),
+    series: stringOrArrayToStringArray.optional(),
+    books: stringOrArrayToStringArray.optional(),
+    chapters: stringOrArrayToStringArray.optional(),
+    role: z.string().optional(),
+    gender: z.string().optional(),
+    age: z.union([z.string(), z.number()]).optional(),
   })
-  .refine((v) => Boolean(v.generated?.at || v.updated_at), {
-    message: 'generated.at か updated_at のいずれかが必要です',
-  });
+  .passthrough();
 
 export type EntryFrontmatter = z.infer<typeof entryFrontmatterSchema>;
+
+/** 項目判定に用いる frontmatter キー群 */
+const ENTRY_DETECTION_KEYS = [
+  'id',
+  'lemma',
+  'title',
+  'name',
+  'category',
+  'tags',
+  'tag',
+  'tagGroups',
+] as const;
+
+/**
+ * Markdown の frontmatter が MyShinLapedia / novelaide の項目候補かを判定する
+ * - frontmatter が無いファイル（README.md 等）は false を返しエラーにせずスキップする
+ */
+export function isEntryFrontmatterCandidate(
+  rawFrontmatter: unknown,
+  hasInheritedFolderRole = false,
+): rawFrontmatter is Record<string, unknown> {
+  if (!rawFrontmatter || typeof rawFrontmatter !== 'object' || Array.isArray(rawFrontmatter)) {
+    return false;
+  }
+  const obj = rawFrontmatter as Record<string, unknown>;
+  if (ENTRY_DETECTION_KEYS.some((k) => obj[k] !== undefined && obj[k] !== null && obj[k] !== '')) {
+    return true;
+  }
+  return hasInheritedFolderRole && Object.keys(obj).length > 0;
+}
+
+/**
+ * novelaide 互換のタグ／tagGroups から ShinLapedia カテゴリを推定する
+ */
+export function inferCategoryFromTags(tags: string[]): EntryCategory | undefined {
+  for (const raw of tags) {
+    const t = raw.trim().toLowerCase();
+    if (['character', '登場人物', '人物', 'chara', '人名'].includes(t)) return '人物';
+    if (['location', 'places', '地名', '場所', '施設', 'place', 'geo', 'geography', '拠点', '都市', '街'].includes(t)) {
+      return '地名';
+    }
+    if (['世界観', 'world'].includes(t)) return '世界観';
+    if (['plot', 'プロット', '年表', 'timeline', '出来事', '事件'].includes(t)) return '現象・出来事';
+    if (['item', 'アイテム', '道具', '武器', '防具', '魔道具'].includes(t)) return '道具・アイテム';
+    if (['組織', 'organization', 'faction'].includes(t)) return '組織';
+    if (['魔法', 'magic', 'skill', 'スキル'].includes(t)) return '技能・魔法';
+    if (['term', '用語', '設定', '概念'].includes(t)) return '概念';
+  }
+  return undefined;
+}
+
+function toStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+/**
+ * 生 frontmatter に対してフォルダー継承値と novelaide 互換補完を適用し、
+ * 未知フィールドを保持したままスキーマ検証可能なオブジェクトを構築する
+ */
+export function applyFolderDefaultsAndNormalize(
+  rawFrontmatter: Record<string, unknown>,
+  fileName: string,
+  inherited?: InheritedFolderSettings,
+): Record<string, unknown> {
+  const baseName = normalizeEntryId(fileName.replace(/\.md$/i, ''));
+  const merged: Record<string, unknown> = { ...rawFrontmatter };
+
+  // 1. id / lemma の novelaide 互換補完（title / name / ファイル名）
+  const rawTitle = typeof merged.title === 'string' && merged.title.trim() ? merged.title.trim() : undefined;
+  const rawName = typeof merged.name === 'string' && merged.name.trim() ? merged.name.trim() : undefined;
+
+  if (!merged.id) {
+    merged.id = baseName;
+  }
+  if (!merged.lemma) {
+    merged.lemma = rawName ?? rawTitle ?? (typeof merged.id === 'string' ? merged.id : baseName);
+  }
+
+  // 2. tags / tag / tagGroups の統合（フォルダー既定タグもマージ）
+  const ownTags = [
+    ...toStringList(merged.tags),
+    ...toStringList(merged.tag),
+  ];
+  const ownTagGroups = toStringList(merged.tagGroups);
+  const combinedTags = Array.from(
+    new Set([...(inherited?.tags ?? []), ...ownTags]),
+  );
+  if (combinedTags.length > 0) {
+    merged.tags = combinedTags;
+  }
+  const combinedTagGroups = Array.from(
+    new Set([...(inherited?.tagGroups ?? []), ...ownTagGroups]),
+  );
+  if (combinedTagGroups.length > 0 && merged.tagGroups === undefined) {
+    merged.tagGroups = combinedTagGroups;
+  }
+
+  // 3. category の解決（項目明示 > フォルダー継承 > タグ/tagGroups 推定 > その他）
+  if (!merged.category) {
+    merged.category =
+      inherited?.category ??
+      inferCategoryFromTags([...combinedTagGroups, ...combinedTags]) ??
+      'その他';
+  }
+
+  // 4. フォルダー既定値の継承（項目側が未指定のフィールドのみ補完）
+  if (merged.world === undefined && inherited?.world !== undefined) {
+    merged.world = inherited.world;
+  }
+  if (merged.status === undefined && inherited?.status !== undefined) {
+    merged.status = inherited.status;
+  }
+  if (inherited?.canon) {
+    const ownCanon =
+      merged.canon && typeof merged.canon === 'object' && !Array.isArray(merged.canon)
+        ? (merged.canon as Record<string, unknown>)
+        : {};
+    merged.canon = { ...inherited.canon, ...ownCanon };
+  }
+  if (inherited?.placeWithin) {
+    const ownPlace =
+      merged.place && typeof merged.place === 'object' && !Array.isArray(merged.place)
+        ? (merged.place as Record<string, unknown>)
+        : {};
+    if (!ownPlace.within) {
+      merged.place = { ...ownPlace, within: inherited.placeWithin };
+    }
+  }
+  if (inherited?.fields) {
+    const ownFields =
+      merged.fields && typeof merged.fields === 'object' && !Array.isArray(merged.fields)
+        ? (merged.fields as Record<string, unknown>)
+        : {};
+    merged.fields = { ...inherited.fields, ...ownFields };
+  }
+
+  return merged;
+}
 
 /**
  * 出典が AI 生成かどうかを判定する型ガード
@@ -237,20 +414,27 @@ export function getEntryUpdatedDate(
   return getEntryUpdatedAt(frontmatter).slice(0, 10);
 }
 
+export type StrippedShinLapediaFrontmatter = Record<string, unknown> & {
+  id: string;
+  lemma: string;
+  category: EntryCategory;
+  relations?: Array<Omit<EntryRelation, 'valid'>>;
+};
+
 /**
  * ShinLapedia 公開形式への書き出し用に、MyShinLapedia 拡張項目
  * （place / time / fields / canon および relations[].valid）を除去する
  */
 export function stripExtensionsForShinLapedia(
   frontmatter: EntryFrontmatter,
-): Omit<EntryFrontmatter, 'place' | 'time' | 'fields' | 'canon'> {
+): StrippedShinLapediaFrontmatter {
   const { place: _p, time: _t, fields: _f, canon: _c, relations, ...rest } = frontmatter;
   if (!relations) {
-    return rest;
+    return rest as StrippedShinLapediaFrontmatter;
   }
   const strippedRelations = relations.map(({ valid: _v, ...relRest }) => relRest);
   return {
     ...rest,
     relations: strippedRelations,
-  };
+  } as StrippedShinLapediaFrontmatter;
 }

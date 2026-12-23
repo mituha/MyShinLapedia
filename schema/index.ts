@@ -2,6 +2,7 @@ export * from './canon.js';
 export * from './entry.js';
 export * from './event.js';
 export * from './fields.js';
+export * from './folder.js';
 export * from './links.js';
 export * from './person.js';
 export * from './place.js';
