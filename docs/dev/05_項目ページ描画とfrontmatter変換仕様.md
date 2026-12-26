@@ -109,3 +109,31 @@ p0 --> p1 : "所属・教鞭をとる" [type: trust]
   - React 非依存・Node 非依存の Pure TypeScript パッケージとして、frontmatter の分離・書き戻し・プロフィール抽出・`buildRelationDsl(current, { resolveTarget? })` を提供する。
   - `resolveTarget` を省略すれば **1 ファイル単体** で直接関係の相関図を生成でき、`novelaide` 側のメタデータキャッシュ（`tauri-plugin-novelaid-metadata` 等）を `resolveTarget` として渡せば **相手 `role` や 2 ホップ関係まで拡張**できる。
   - `novelaide` の `MarkdownPreview.tsx` では、分離した本文の末尾へ生成済み ```` ```novelaid ... ``` ```` ブロックを結合して既存の `<NovelaidMarkdown />` へ渡すだけで最小コスト導入が可能となる。
+
+---
+
+## 4. 編集方針（AI チャット主軸）と frontmatter 分離管理の設計方針
+
+### 4.1 編集の将来方針（決定事項: 2026-12-27）
+
+- **MyShinLapedia としては、将来的には本文・メタデータともにユーザーによる直接テキスト編集を行わず、AI チャット（内蔵エージェント／MCP ツール層）経由での編集を主軸とする。**
+- 現行のソース直接編集 UI（`EntryEditor.tsx` における `draftRaw` 一括編集）は、内蔵エージェントおよび構造化ツール層が整うまでの過渡期実装（あるいは緊急微調整用のフォールバック）と位置づける。
+
+### 4.2 `{ metadata, body }` 分離管理へ寄せる理由
+
+AI チャット経由の編集を前提とした場合、現行の「未分離・Markdown 全文一括編集」ではなく、`novelaide` と同様の **`{ metadata, body }` 分離管理** を採用するメリットが圧倒的に大きい。
+
+1. **AI による意図しない本文改変・省略の防止**:
+   - 関係追加・魔力レベル更新・地図座標ピン固定などのメタデータ操作を構造化ツール（例: `update_entry_metadata` / `add_relation` / `pin_place_geo`）へ限定でき、本文（`body`）を一切書き換えずに安全更新できる。
+2. **保護ガード（`canon.pinned` / `place.geo.pinned`）の構造的保証**:
+   - 本文追記・推敲ツールからはメタデータを変更不可とすることで、作者が固定した正史・座標ピンを確実に保護できる。
+3. **「提案・承認」レビュー体験の向上**:
+   - 初期権限モード（提案・承認）において、**メタデータの構造化差分** と **本文のテキスト差分** を分離して提示でき、承認判断が容易になる。
+4. **`novelaide` 統合との親和性**:
+   - `novelaide` の `DocumentState { content, metadata }` とモデルが一致し、将来の内蔵プラグイン化がスムーズになる。
+
+### 4.3 分離処理の配置（Rust vs Pure TypeScript）
+
+- **データモデル契約**: アプリ内部およびツール層・`ProjectStorage` の契約は `{ metadata, body }` 分離モデルへ統一する方向とする。
+- **分離・シリアライズ実装の正本**: MyShinLapedia 単独配布の間は、Zod スキーマ検証・検証 CLI（`scripts/validate.ts`）・ブラウザテストとの単一ソース性を維持するため、**Pure TypeScript 側（コア層／将来の `novelaid-frontmatter`）** に置く。
+- **将来の `novelaide` 内蔵時**: `ProjectStorage` アダプタ層を `tauri-plugin-novelaid-fs`（Rust 分離）接続版へ差し替えることで、Rust バックエンド分離方式とも透過的に接続できる構造とする。
