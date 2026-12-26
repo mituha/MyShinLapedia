@@ -9,6 +9,7 @@ MyShinLapedia（世界設定作業台）の設計・仕様ドキュメント一�
 - [02_アプリ設計とM1実装仕様](./02_アプリ設計とM1実装仕様.md) — マイルストーン 1 のアーキテクチャ、Tauri Rust コマンド、コア層、UI 仕様（閲覧・Markdown 編集・保存・新規作成・検証パネル）
 - [03_アプリ基本機能とワークベンチ仕様](./03_アプリ基本機能とワークベンチ仕様.md) — `novelaide` 準拠のプロジェクトランチャー、プラグイン式環境設定画面、4 テーマ、アクティビティバー・リサイズ可能サイドペイン・ステータスバー仕様
 - [04_プロジェクト構造とnovelaide併用仕様](./04_プロジェクト構造とnovelaide併用仕様.md) — `shinlapedia.yaml` による管理フォルダー判定・再帰走査・フォルダー継承・`.shinlapedia/` 予約退避・小説読み取り専用併用・`novelaide` 設定 md 互換仕様（Issue #1）
+- [05_項目ページ描画とfrontmatter変換仕様](./05_項目ページ描画とfrontmatter変換仕様.md) — frontmatter 分離・`schema/` 正規化・`novelaidraw` 人物相関図 DSL 生成・`<NovelaidMarkdown />` 描画委譲の 4 層パイプラインおよび将来の `novelaid-frontmatter` 切り出し設計指針
 
 ## 関連ドキュメント
 
