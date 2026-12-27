@@ -14,24 +14,31 @@ import {
 import { useTheme } from '../../contexts/ThemeContext';
 import type { AppThemeMode } from '../../core/settings/types';
 
-export type SidePanelId = 'entries' | 'validation' | 'novels' | null;
+export type LeftSidePanelId = 'entries' | 'novels' | null;
+export type RightSidePanelId = 'validation' | null;
 
 interface ActivityBarProps {
-  activePanel: SidePanelId;
-  issueCount: number;
-  hasErrors: boolean;
+  activePanel: LeftSidePanelId;
   showNovelPanel: boolean;
-  onSelectPanel: (panel: SidePanelId) => void;
+  onSelectPanel: (panel: LeftSidePanelId) => void;
   onOpenSettings: () => void;
   onCycleTheme: (next: AppThemeMode) => void;
 }
 
+interface RightActivityBarProps {
+  activePanel: RightSidePanelId;
+  issueCount: number;
+  hasErrors: boolean;
+  onSelectPanel: (panel: RightSidePanelId) => void;
+}
+
 const THEME_CYCLE: AppThemeMode[] = ['dark', 'light', 'sepia', 'system'];
 
+/**
+ * 左アクティビティバー（プロジェクト全体に関わる一覧・入力パネル＋テーマ・環境設定）
+ */
 export const ActivityBar: React.FC<ActivityBarProps> = ({
   activePanel,
-  issueCount,
-  hasErrors,
   showNovelPanel,
   onSelectPanel,
   onOpenSettings,
@@ -39,7 +46,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
 }) => {
   const { theme } = useTheme();
 
-  const togglePanel = (panel: Exclude<SidePanelId, null>) => {
+  const togglePanel = (panel: Exclude<LeftSidePanelId, null>) => {
     onSelectPanel(activePanel === panel ? null : panel);
   };
 
@@ -69,7 +76,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           : 'テーマ: システム追従（クリックでダークへ）';
 
   return (
-    <aside className="activity-bar" aria-label="アクティビティバー">
+    <aside className="activity-bar side-left" aria-label="左アクティビティバー">
       <div className="activity-bar-top">
         <button
           type="button"
@@ -79,21 +86,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           aria-label="項目一覧"
         >
           <BookOpen size={20} />
-        </button>
-
-        <button
-          type="button"
-          className={`activity-btn ${activePanel === 'validation' ? 'active' : ''}`}
-          onClick={() => togglePanel('validation')}
-          title="プロジェクト検証レポート"
-          aria-label="プロジェクト検証レポート"
-        >
-          <CheckCircle2 size={20} />
-          {issueCount > 0 && (
-            <span className={`activity-badge ${hasErrors ? 'err' : 'warn'}`}>
-              {issueCount > 99 ? '99+' : issueCount}
-            </span>
-          )}
         </button>
 
         {showNovelPanel && (
@@ -148,6 +140,41 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           aria-label="環境設定"
         >
           <Settings size={20} />
+        </button>
+      </div>
+    </aside>
+  );
+};
+
+/**
+ * 右アクティビティバー（ドキュメント領域に関連する結果・メタデータ・AI支援パネル）
+ */
+export const RightActivityBar: React.FC<RightActivityBarProps> = ({
+  activePanel,
+  issueCount,
+  hasErrors,
+  onSelectPanel,
+}) => {
+  const togglePanel = (panel: Exclude<RightSidePanelId, null>) => {
+    onSelectPanel(activePanel === panel ? null : panel);
+  };
+
+  return (
+    <aside className="activity-bar side-right" aria-label="右アクティビティバー">
+      <div className="activity-bar-top">
+        <button
+          type="button"
+          className={`activity-btn ${activePanel === 'validation' ? 'active' : ''}`}
+          onClick={() => togglePanel('validation')}
+          title="プロジェクト検証レポート"
+          aria-label="プロジェクト検証レポート"
+        >
+          <CheckCircle2 size={20} />
+          {issueCount > 0 && (
+            <span className={`activity-badge ${hasErrors ? 'err' : 'warn'}`}>
+              {issueCount > 99 ? '99+' : issueCount}
+            </span>
+          )}
         </button>
       </div>
     </aside>

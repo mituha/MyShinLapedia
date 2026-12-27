@@ -68,6 +68,11 @@ a[href^="shinlapedia-missing:"] {
   user-select: none;
 }
 
+.activity-bar.side-right {
+  border-right: none;
+  border-left: 1px solid var(--border-color);
+}
+
 .activity-bar-top,
 .activity-bar-bottom {
   display: flex;
@@ -123,6 +128,12 @@ a[href^="shinlapedia-missing:"] {
   background: var(--accent-color);
 }
 
+.activity-bar.side-right .activity-btn.active::before {
+  left: auto;
+  right: -4px;
+  border-radius: 3px 0 0 3px;
+}
+
 .activity-btn:disabled {
   opacity: 0.38;
   cursor: not-allowed;
@@ -155,11 +166,17 @@ a[href^="shinlapedia-missing:"] {
 .side-pane {
   position: relative;
   flex-shrink: 0;
+  max-width: 38vw;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.side-pane.side-right {
+  border-right: none;
+  border-left: 1px solid var(--border-color);
 }
 
 .side-pane-header {
@@ -211,6 +228,11 @@ a[href^="shinlapedia-missing:"] {
   height: 100%;
   cursor: col-resize;
   z-index: 15;
+}
+
+.side-pane-resizer.side-right {
+  right: auto;
+  left: -3px;
 }
 
 .side-pane-resizer:hover,

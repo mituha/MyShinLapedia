@@ -4,7 +4,12 @@ import { EntryWorkspace, type EditorViewMode } from './components/EntryEditor';
 import { EntrySidebar } from './components/EntrySidebar';
 import { ProjectLauncherModal } from './components/Launcher/ProjectLauncherModal';
 import { SettingsRootPickerModal } from './components/Launcher/SettingsRootPickerModal';
-import { ActivityBar, type SidePanelId } from './components/Layout/ActivityBar';
+import {
+  ActivityBar,
+  RightActivityBar,
+  type LeftSidePanelId,
+  type RightSidePanelId,
+} from './components/Layout/ActivityBar';
 import { NovelSourcesPanel } from './components/Layout/NovelSourcesPanel';
 import { SidePane } from './components/Layout/SidePane';
 import { StatusBar } from './components/Layout/StatusBar';
@@ -45,7 +50,8 @@ function WorkbenchContent() {
     registerBeforeLeaveHandler,
   } = useProject();
 
-  const [activeSidePanel, setActiveSidePanel] = useState<SidePanelId>('entries');
+  const [leftActivePanel, setLeftActivePanel] = useState<LeftSidePanelId>('entries');
+  const [rightActivePanel, setRightActivePanel] = useState<RightSidePanelId>(null);
   const [filter, setFilter] = useState<EntryFilterOptions>(INITIAL_FILTER);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<EditorViewMode>(
@@ -79,8 +85,8 @@ function WorkbenchContent() {
     if (isProjectChanged) {
       setFilter(INITIAL_FILTER);
       setViewMode(settings.defaultViewMode || 'view');
-      if (project.operationMode === 'standalone' && activeSidePanel === 'novels') {
-        setActiveSidePanel('entries');
+      if (project.operationMode === 'standalone' && leftActivePanel === 'novels') {
+        setLeftActivePanel('entries');
       }
       const first =
         project.entries.find((e) => e.id === '魔法学園都市') ?? project.entries[0] ?? null;
@@ -97,7 +103,7 @@ function WorkbenchContent() {
       setSelectedEntryId(current.id);
       setDraftRaw(current.raw);
     }
-  }, [activeSidePanel, project, selectedEntryId, settings.defaultViewMode]);
+  }, [leftActivePanel, project, selectedEntryId, settings.defaultViewMode]);
 
   const selectedEntry = useMemo(
     () => project?.entries.find((e) => e.id === selectedEntryId) ?? null,
@@ -299,17 +305,15 @@ function WorkbenchContent() {
     <div className="app-shell">
       <div className="workbench-body">
         <ActivityBar
-          activePanel={activeSidePanel}
-          issueCount={issueCount}
-          hasErrors={errorCount > 0}
+          activePanel={leftActivePanel}
           showNovelPanel={Boolean(isAttachedNovel)}
-          onSelectPanel={setActiveSidePanel}
+          onSelectPanel={setLeftActivePanel}
           onOpenSettings={() => openSettings()}
           onCycleTheme={handleCycleTheme}
         />
 
-        {project && activeSidePanel === 'entries' && (
-          <SidePane title="項目一覧" onClose={() => setActiveSidePanel(null)}>
+        {project && leftActivePanel === 'entries' && (
+          <SidePane side="left" title="項目一覧" onClose={() => setLeftActivePanel(null)}>
             <EntrySidebar
               entries={filteredEntries}
               totalCount={project.entries.length}
@@ -325,18 +329,12 @@ function WorkbenchContent() {
           </SidePane>
         )}
 
-        {project && activeSidePanel === 'validation' && (
-          <SidePane title="プロジェクト検証" onClose={() => setActiveSidePanel(null)}>
-            <ValidationPanel
-              validation={project.validation}
-              onNavigateEntry={selectEntry}
-              onCreateMissingEntry={(targetId) => handleOpenNewEntryModal(targetId)}
-            />
-          </SidePane>
-        )}
-
-        {project && isAttachedNovel && activeSidePanel === 'novels' && (
-          <SidePane title="小説参照（読み取り専用）" onClose={() => setActiveSidePanel(null)}>
+        {project && isAttachedNovel && leftActivePanel === 'novels' && (
+          <SidePane
+            side="left"
+            title="小説参照（読み取り専用）"
+            onClose={() => setLeftActivePanel(null)}
+          >
             <NovelSourcesPanel
               onCreateEntryFromNovel={({ sourcePath, excerpt, suggestedId }) =>
                 handleOpenNewEntryModal(suggestedId ?? '', { path: sourcePath, excerpt })
@@ -392,6 +390,23 @@ function WorkbenchContent() {
             </div>
           </main>
         )}
+
+        {project && rightActivePanel === 'validation' && (
+          <SidePane side="right" title="プロジェクト検証" onClose={() => setRightActivePanel(null)}>
+            <ValidationPanel
+              validation={project.validation}
+              onNavigateEntry={selectEntry}
+              onCreateMissingEntry={(targetId) => handleOpenNewEntryModal(targetId)}
+            />
+          </SidePane>
+        )}
+
+        <RightActivityBar
+          activePanel={rightActivePanel}
+          issueCount={issueCount}
+          hasErrors={errorCount > 0}
+          onSelectPanel={setRightActivePanel}
+        />
       </div>
 
       <StatusBar
@@ -411,12 +426,18 @@ function WorkbenchContent() {
         charCount={bodyCharCount}
         errorCount={errorCount}
         warningCount={warningCount}
-        isSidePaneOpen={activeSidePanel !== null}
+        isLeftPaneOpen={leftActivePanel !== null}
+        isRightPaneOpen={rightActivePanel !== null}
         onOpenLauncher={openLauncher}
-        onToggleSidePane={() =>
-          setActiveSidePanel((prev) => (prev ? null : 'entries'))
+        onToggleLeftPane={() =>
+          setLeftActivePanel((prev) => (prev ? null : 'entries'))
         }
-        onOpenValidation={() => setActiveSidePanel('validation')}
+        onToggleRightPane={() =>
+          setRightActivePanel((prev) => (prev ? null : 'validation'))
+        }
+        onOpenValidation={() =>
+          setRightActivePanel((prev) => (prev === 'validation' ? null : 'validation'))
+        }
         onCycleTheme={handleCycleTheme}
       />
 

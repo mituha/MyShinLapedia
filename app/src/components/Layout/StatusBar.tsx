@@ -7,6 +7,7 @@ import {
   Globe,
   Home,
   PanelLeft,
+  PanelRight,
 } from 'lucide-react';
 import { useNotification } from '../../contexts/NotificationContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -19,9 +20,11 @@ interface StatusBarProps {
   charCount: number;
   errorCount: number;
   warningCount: number;
-  isSidePaneOpen: boolean;
+  isLeftPaneOpen: boolean;
+  isRightPaneOpen: boolean;
   onOpenLauncher: () => void;
-  onToggleSidePane: () => void;
+  onToggleLeftPane: () => void;
+  onToggleRightPane: () => void;
   onOpenValidation: () => void;
   onCycleTheme: (next: AppThemeMode) => void;
 }
@@ -42,9 +45,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   charCount,
   errorCount,
   warningCount,
-  isSidePaneOpen,
+  isLeftPaneOpen,
+  isRightPaneOpen,
   onOpenLauncher,
-  onToggleSidePane,
+  onToggleLeftPane,
+  onToggleRightPane,
   onOpenValidation,
   onCycleTheme,
 }) => {
@@ -71,10 +76,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
         <button
           type="button"
-          className={`status-bar-btn ${!isSidePaneOpen ? 'dimmed' : ''}`}
-          onClick={onToggleSidePane}
-          title="サイドペインの表示切替"
-          aria-label="サイドペインの表示切替"
+          className={`status-bar-btn ${!isLeftPaneOpen ? 'dimmed' : ''}`}
+          onClick={onToggleLeftPane}
+          title="左サイドペインの表示切替"
+          aria-label="左サイドペインの表示切替"
         >
           <PanelLeft size={13} />
         </button>
@@ -108,7 +113,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           type="button"
           className="status-bar-btn"
           onClick={onOpenValidation}
-          title="プロジェクト検証レポートを開く"
+          title="右ペインでプロジェクト検証レポートを開閉"
         >
           {errorCount > 0 ? (
             <AlertCircle size={13} />
@@ -124,6 +129,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 ? `警告 ${warningCount}`
                 : '検証 OK'}
           </span>
+        </button>
+
+        <button
+          type="button"
+          className={`status-bar-btn ${!isRightPaneOpen ? 'dimmed' : ''}`}
+          onClick={onToggleRightPane}
+          title="右サイドペインの表示切替"
+          aria-label="右サイドペインの表示切替"
+        >
+          <PanelRight size={13} />
         </button>
 
         <span className="status-bar-item" title="エンコーディング">
