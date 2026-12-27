@@ -1,4 +1,5 @@
-import { normalizeEntryId, RELATION_TYPE_LABELS } from '@schema';
+import { normalizeEntryId } from '@schema';
+import { buildRelationDsl } from './frontmatter';
 import type { LoadedEntry } from './types';
 
 export const ENTRY_LINK_PREFIX = 'shinlapedia-entry:';
@@ -130,10 +131,6 @@ export function parseInternalLinkUrl(
   return null;
 }
 
-function escapeDslString(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ').trim();
-}
-
 /**
  * frontmatter.relations から novelaidraw relation DSL を自動生成する（ShinLapedia 継承）
  */
@@ -146,87 +143,24 @@ export function buildEntryRelationDsl(
     return null;
   }
 
-  const nodeIdByEntryId = new Map<string, string>();
-  const nodeLines: string[] = [];
-
-  const registerNode = (
-    rawId: string,
-    displayLabel: string,
-    role?: string,
-    isCenter = false,
-  ): string => {
-    const key = normalizeEntryId(rawId);
-    const existing = nodeIdByEntryId.get(key);
-    if (existing) return existing;
-    const nodeId = `p${nodeIdByEntryId.size}`;
-    nodeIdByEntryId.set(key, nodeId);
-
-    const attrs: string[] = [];
-    if (role) attrs.push(`role: "${escapeDslString(role)}"`);
-    if (isCenter) attrs.push('color: "#38bdf8"');
-    const attrStr = attrs.length > 0 ? ` [${attrs.join(', ')}]` : '';
-    nodeLines.push(`${nodeId} "${escapeDslString(displayLabel)}"${attrStr}`);
-    return nodeId;
-  };
-
-  const centerNodeId = registerNode(fm.id, fm.lemma, fm.profile?.role, true);
-
-  const edgeLines: string[] = [];
-  const seenEdges = new Set<string>();
-
-  const addEdge = (fromNodeId: string, toNodeId: string, label?: string, type?: string): void => {
-    if (fromNodeId === toNodeId) return;
-    const edgeKey = `${fromNodeId}->${toNodeId}:${label ?? ''}:${type ?? ''}`;
-    if (seenEdges.has(edgeKey)) return;
-    seenEdges.add(edgeKey);
-
-    const safeLabel = label ? escapeDslString(label) : '';
-    const labelPart = safeLabel ? ` : "${safeLabel}"` : '';
-    const typePart = type ? ` [type: ${type}]` : '';
-    edgeLines.push(`${fromNodeId} --> ${toNodeId}${labelPart}${typePart}`);
-  };
-
-  const targetEntryIds: string[] = [];
-  for (const rel of fm.relations) {
-    const targetKey = normalizeEntryId(rel.target);
-    const targetEntry = entryById.get(targetKey);
-    const targetNodeId = registerNode(
-      targetKey,
-      targetEntry?.lemma ?? rel.target,
-      targetEntry?.frontmatter?.profile?.role,
-      false,
-    );
-    targetEntryIds.push(targetKey);
-
-    const edgeLabel = rel.label ?? (rel.type ? RELATION_TYPE_LABELS[rel.type] : undefined);
-    addEdge(centerNodeId, targetNodeId, edgeLabel, rel.type);
-  }
-
-  for (const tId of targetEntryIds) {
-    const targetEntry = entryById.get(tId);
-    if (!targetEntry?.frontmatter?.relations) continue;
-    const fromNodeId = nodeIdByEntryId.get(tId);
-    if (!fromNodeId) continue;
-
-    for (const subRel of targetEntry.frontmatter.relations) {
-      const subTargetKey = normalizeEntryId(subRel.target);
-      const toNodeId = nodeIdByEntryId.get(subTargetKey);
-      if (!toNodeId) continue;
-      const edgeLabel = subRel.label ?? (subRel.type ? RELATION_TYPE_LABELS[subRel.type] : undefined);
-      addEdge(fromNodeId, toNodeId, edgeLabel, subRel.type);
-    }
-  }
-
-  if (edgeLines.length === 0) return null;
-
-  return [
-    '---',
-    `title: ${escapeDslString(fm.lemma)} 関係図`,
-    '---',
-    'relation',
-    '',
-    ...nodeLines,
-    '',
-    ...edgeLines,
-  ].join('\n');
+  return buildRelationDsl(
+    {
+      id: fm.id,
+      label: fm.lemma,
+      role: fm.profile?.role,
+      relations: fm.relations,
+    },
+    {
+      resolveTarget: (targetKey) => {
+        const targetEntry = entryById.get(targetKey);
+        if (!targetEntry) return undefined;
+        return {
+          id: targetEntry.id,
+          label: targetEntry.lemma,
+          role: targetEntry.frontmatter?.profile?.role,
+          relations: targetEntry.frontmatter?.relations,
+        };
+      },
+    },
+  );
 }
