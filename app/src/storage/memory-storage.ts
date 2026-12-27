@@ -1,5 +1,7 @@
 import { EXCLUDED_SCAN_DIRS, normalizeRelativePath } from '@schema';
+import { serializeMarkdownDocument } from '../core/frontmatter';
 import type {
+  EntryDocumentPayload,
   ProjectSnapshotData,
   ProjectStorage,
   RawFolderConfigFile,
@@ -138,6 +140,15 @@ export class BundledSampleStorage implements ProjectStorage {
   async writeEntry(_settingsRootPath: string, relativePath: string, content: string): Promise<void> {
     this.ensureInitialized();
     this.entries.set(normalizeRelativePath(relativePath), content);
+  }
+
+  async writeEntryDocument(
+    settingsRootPath: string,
+    relativePath: string,
+    payload: EntryDocumentPayload,
+  ): Promise<void> {
+    const serialized = serializeMarkdownDocument(payload.metadata, payload.body);
+    await this.writeEntry(settingsRootPath, relativePath, serialized);
   }
 
   async deleteEntry(_settingsRootPath: string, relativePath: string): Promise<void> {

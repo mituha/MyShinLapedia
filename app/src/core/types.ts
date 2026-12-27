@@ -52,6 +52,13 @@ export interface ProjectSnapshotData {
   rulesets: RawTextFile[];
 }
 
+export interface EntryDocumentPayload {
+  /** 未知キーを含む YAML frontmatter オブジェクト */
+  metadata: Record<string, unknown>;
+  /** frontmatter を除いた Markdown 本文 */
+  body: string;
+}
+
 export interface LoadedEntry {
   /** 設定ルートからの相対パス（例: 地名/魔法学園都市.md） */
   relativePath: string;
@@ -65,6 +72,8 @@ export interface LoadedEntry {
   lemma: string;
   /** 生の Markdown 全文（frontmatter 含む） */
   raw: string;
+  /** 未知キーを保持した元の frontmatter オブジェクト（パース失敗時は null） */
+  rawFrontmatter: Record<string, unknown> | null;
   /** frontmatter を除いた本文 */
   body: string;
   /** フォルダー継承と互換補完・Zod 検証を通過した frontmatter（エラー時は null） */
@@ -105,6 +114,12 @@ export interface ProjectStorage {
   createProject?(parentDir: string, name: string): Promise<string>;
   loadSnapshot(workspacePath: string, settingsRootPath?: string): Promise<ProjectSnapshotData>;
   writeEntry(settingsRootPath: string, relativePath: string, content: string): Promise<void>;
+  /** { metadata, body } 分離ペイロードで安全に書き込む（将来の novelaide Rust 分離バックエンド互換） */
+  writeEntryDocument?(
+    settingsRootPath: string,
+    relativePath: string,
+    payload: EntryDocumentPayload,
+  ): Promise<void>;
   deleteEntry(settingsRootPath: string, relativePath: string): Promise<void>;
   listNovelSources?(workspacePath: string, settingsRootPath: string): Promise<NovelSourceItem[]>;
   readNovelSource?(

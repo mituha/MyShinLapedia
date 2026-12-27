@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { serializeMarkdownDocument } from '../core/frontmatter';
 import type {
+  EntryDocumentPayload,
   NovelSourceItem,
   ProjectOperationMode,
   ProjectSnapshotData,
@@ -180,6 +182,15 @@ export class TauriProjectStorage implements ProjectStorage {
     content: string,
   ): Promise<void> {
     await invoke('write_entry_file', { settingsRootPath, relativePath, content });
+  }
+
+  async writeEntryDocument(
+    settingsRootPath: string,
+    relativePath: string,
+    payload: EntryDocumentPayload,
+  ): Promise<void> {
+    const content = serializeMarkdownDocument(payload.metadata, payload.body);
+    await this.writeEntry(settingsRootPath, relativePath, content);
   }
 
   async deleteEntry(settingsRootPath: string, relativePath: string): Promise<void> {
