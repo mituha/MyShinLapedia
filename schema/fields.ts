@@ -27,9 +27,7 @@ export const FIELD_LEVEL_RANK: Record<FieldLevel, number> = {
  */
 export const fieldLevelValueSchema = z.union([
   z.enum(FIELD_LEVELS, {
-    errorMap: () => ({
-      message: `fields.*.level は ${FIELD_LEVELS.join(' / ')} または 0.0〜1.0 の数値で指定してください`,
-    }),
+    error: `fields.*.level は ${FIELD_LEVELS.join(' / ')} または 0.0〜1.0 の数値で指定してください`,
   }),
   z.number().min(0, 'fields.*.level の数値は 0.0 以上で指定してください').max(1, 'fields.*.level の数値は 1.0 以下で指定してください'),
 ]);

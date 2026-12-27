@@ -177,9 +177,7 @@ export const entryFrontmatterSchema = z
     lemma: z.string().min(1, 'lemma（見出し語）は必須です'),
     reading: z.string().optional().default(''),
     category: z.enum(ENTRY_CATEGORIES, {
-      errorMap: () => ({
-        message: `category は統制語彙（${ENTRY_CATEGORIES.join(' / ')}）のいずれかを指定してください`,
-      }),
+      error: `category は統制語彙（${ENTRY_CATEGORIES.join(' / ')}）のいずれかを指定してください`,
     }),
     tags: z.preprocess((value) => {
       if (typeof value === 'string') {

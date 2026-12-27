@@ -99,10 +99,10 @@ export interface ProjectValidationResult {
 }
 
 function formatZodIssues(
-  issues: ReadonlyArray<{ path: (string | number)[]; message: string }>,
+  issues: ReadonlyArray<{ path: readonly PropertyKey[]; message: string }>,
 ): string[] {
   return issues.map((i) => {
-    const p = i.path.length > 0 ? `${i.path.join('.')}: ` : '';
+    const p = i.path.length > 0 ? `${i.path.map(String).join('.')}: ` : '';
     return `${p}${i.message}`;
   });
 }

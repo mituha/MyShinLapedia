@@ -20,9 +20,7 @@ export const entryCanonSchema = z
   .object({
     status: z
       .enum(CANON_STATUSES, {
-        errorMap: () => ({
-          message: `canon.status は ${CANON_STATUSES.join(' / ')} のいずれかを指定してください`,
-        }),
+        error: `canon.status は ${CANON_STATUSES.join(' / ')} のいずれかを指定してください`,
       })
       .optional()
       .default('draft'),

@@ -50,9 +50,7 @@ export const entryTimeSchema = z
     to: timePointValueSchema.nullable().optional(),
     certainty: z
       .enum(TIME_CERTAINTIES, {
-        errorMap: () => ({
-          message: `time.certainty は ${TIME_CERTAINTIES.join(' / ')} のいずれかを指定してください`,
-        }),
+        error: `time.certainty は ${TIME_CERTAINTIES.join(' / ')} のいずれかを指定してください`,
       })
       .optional(),
     note: z.string().min(1).optional(),

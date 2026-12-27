@@ -75,9 +75,7 @@ export const entryRelationSchema = z
     target: z.string().min(1, 'relations[].target は必須です'),
     type: z
       .enum(RELATION_TYPES, {
-        errorMap: () => ({
-          message: `relations[].type は統制値（${RELATION_TYPES.join(' / ')}）のいずれかを指定してください`,
-        }),
+        error: `relations[].type は統制値（${RELATION_TYPES.join(' / ')}）のいずれかを指定してください`,
       })
       .optional(),
     /** 関係の説明（例: 命の恩人・旧宗主国・所属） */
