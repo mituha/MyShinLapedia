@@ -1250,3 +1250,220 @@ a[href^="shinlapedia-missing:"] {
     padding: 1.25rem 1.25rem 2.5rem;
   }
 }
+
+
+/* =========================
+ * 右ペイン：メタデータパネル（ハイブリッド構成）
+ * ========================= */
+.metadata-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.7rem 0.75rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.metadata-panel-empty {
+  padding: 1rem 0.85rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.meta-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.meta-panel-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.meta-panel-entry-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.meta-panel-entry-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.meta-panel-entry-path {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.meta-panel-note {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.meta-panel-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.meta-panel-heading {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.meta-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.meta-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.meta-toggle-btn:hover:not(:disabled) {
+  border-color: var(--accent-color);
+  background: var(--bg-card-hover);
+}
+
+.meta-toggle-btn.active {
+  border-color: var(--accent-color);
+  background: var(--bg-active);
+}
+
+.meta-toggle-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.meta-toggle-state {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--accent-link);
+}
+
+.meta-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.meta-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.meta-summary-key {
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.meta-summary-val {
+  text-align: right;
+  word-break: break-all;
+}
+
+.meta-yaml-header-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.meta-yaml-toggle-label {
+  font-size: 0.72rem;
+  color: var(--accent-link);
+}
+
+.meta-yaml-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.meta-yaml-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 180px;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  line-height: 1.5;
+}
+
+.meta-yaml-textarea:focus {
+  outline: none;
+  border-color: var(--accent-color);
+}
+
+.meta-yaml-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 59, 59, 0.45);
+  background: rgba(197, 59, 59, 0.12);
+  color: #f87171;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.meta-yaml-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.meta-yaml-status {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.meta-yaml-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}

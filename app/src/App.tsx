@@ -10,6 +10,7 @@ import {
   type LeftSidePanelId,
   type RightSidePanelId,
 } from './components/Layout/ActivityBar';
+import { MetadataPanel } from './components/Layout/MetadataPanel';
 import { NovelSourcesPanel } from './components/Layout/NovelSourcesPanel';
 import { SidePane } from './components/Layout/SidePane';
 import { StatusBar } from './components/Layout/StatusBar';
@@ -27,6 +28,7 @@ import {
   validateSingleEntryMarkdown,
   type EntryFilterOptions,
 } from './core/entry-service';
+import { applyEntryProposal, type EntryChangeProposal } from './core/entry-tools';
 import type { AppThemeMode } from './core/settings/types';
 import { useWindowCloseHandler } from './hooks/useWindowCloseHandler';
 
@@ -221,6 +223,31 @@ function WorkbenchContent() {
     setSaveStatus(null);
   }, [selectedEntry]);
 
+  const handleApplyProposal = useCallback(
+    async (proposal: EntryChangeProposal) => {
+      if (!project || !activeStorage) return;
+      setIsSaving(true);
+      try {
+        await applyEntryProposal(activeStorage, project, proposal);
+        await reloadProject();
+        if (
+          proposal.nextPayload.metadata.id &&
+          typeof proposal.nextPayload.metadata.id === 'string'
+        ) {
+          setSelectedEntryId(proposal.nextPayload.metadata.id);
+        }
+        notify(proposal.summary, 'success');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        notify(`メタデータ更新に失敗しました: ${msg}`, 'error');
+        throw err;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [activeStorage, notify, project, reloadProject],
+  );
+
   const handleOpenNewEntryModal = useCallback(
     (prefillId = '', novelSource: NovelSourceDraft | null = null) => {
       setNewModalInitialId(prefillId);
@@ -391,6 +418,25 @@ function WorkbenchContent() {
           </main>
         )}
 
+        {project && rightActivePanel === 'metadata' && (
+          <SidePane side="right" title="メタデータ" onClose={() => setRightActivePanel(null)}>
+            <MetadataPanel
+              project={project}
+              entry={selectedEntry}
+              actor={
+                (typeof settings.defaultAuthor === 'string' && settings.defaultAuthor.trim()) ||
+                (typeof project.worldConfig?.author === 'string'
+                  ? project.worldConfig.author
+                  : project.worldConfig?.author?.name) ||
+                'author'
+              }
+              isBusy={isSaving}
+              onApplyProposal={handleApplyProposal}
+              onNavigateEntry={selectEntry}
+            />
+          </SidePane>
+        )}
+
         {project && rightActivePanel === 'validation' && (
           <SidePane side="right" title="プロジェクト検証" onClose={() => setRightActivePanel(null)}>
             <ValidationPanel
@@ -433,7 +479,7 @@ function WorkbenchContent() {
           setLeftActivePanel((prev) => (prev ? null : 'entries'))
         }
         onToggleRightPane={() =>
-          setRightActivePanel((prev) => (prev ? null : 'validation'))
+          setRightActivePanel((prev) => (prev ? null : 'metadata'))
         }
         onOpenValidation={() =>
           setRightActivePanel((prev) => (prev === 'validation' ? null : 'validation'))

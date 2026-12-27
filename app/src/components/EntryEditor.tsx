@@ -117,6 +117,7 @@ export function EntryWorkspace({
       id: liveValidation.targetId ?? entry.id,
       lemma: liveValidation.frontmatter?.lemma ?? entry.lemma,
       raw: draftRaw,
+      rawFrontmatter: entry.rawFrontmatter,
       body: liveValidation.body,
       frontmatter: liveValidation.frontmatter,
       inheritedFromDir: entry.inheritedFromDir,

@@ -7,10 +7,7 @@ import {
   type EntryRelation,
   type PlaceGeo,
 } from '@schema';
-import {
-  createNewEntryTemplate,
-  type NewEntryInput,
-} from './entry-service';
+import { createNewEntryTemplate } from './entry-service';
 import {
   checkPinnedProtection,
   diffBodyLines,
@@ -125,10 +122,10 @@ function validatePayloadForProject(
  */
 export function proposeCreateEntry(
   project: LoadedProject,
-  input: NewEntryInput,
+  input: Parameters<typeof createNewEntryTemplate>[0],
 ): EntryChangeProposal {
   const created = createNewEntryTemplate(input);
-  const parsed = parseMarkdownDocument(created.raw);
+  const parsed = parseMarkdownDocument(created.content);
   const metadata = parsed.frontmatter ?? {};
   const payload: EntryDocumentPayload = { metadata, body: parsed.body };
   const validation = validatePayloadForProject(project, created.relativePath, payload);

@@ -9,13 +9,14 @@ import {
   Moon,
   ScrollText,
   Settings,
+  SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { AppThemeMode } from '../../core/settings/types';
 
 export type LeftSidePanelId = 'entries' | 'novels' | null;
-export type RightSidePanelId = 'validation' | null;
+export type RightSidePanelId = 'metadata' | 'validation' | null;
 
 interface ActivityBarProps {
   activePanel: LeftSidePanelId;
@@ -162,6 +163,16 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = ({
   return (
     <aside className="activity-bar side-right" aria-label="右アクティビティバー">
       <div className="activity-bar-top">
+        <button
+          type="button"
+          className={`activity-btn ${activePanel === 'metadata' ? 'active' : ''}`}
+          onClick={() => togglePanel('metadata')}
+          title="メタデータ（frontmatter）"
+          aria-label="メタデータ"
+        >
+          <SlidersHorizontal size={20} />
+        </button>
+
         <button
           type="button"
           className={`activity-btn ${activePanel === 'validation' ? 'active' : ''}`}
