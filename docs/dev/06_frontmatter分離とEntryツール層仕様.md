@@ -1,8 +1,8 @@
 # 06_frontmatter分離とEntryツール層仕様
 
 - 作成日: 2026-12-27
-- ステータス: 仕様策定済み（実装は次マイルストーンで着手予定）
-- 対象: `app/src/core/frontmatter/`, `app/src/core/entry-tools.ts`, `app/src/core/types.ts`, `app/src/storage/`
+- ステータス: Phase 1 実装中（`v0.5.0`）
+- 対象: `app/src/core/frontmatter/`, `app/src/core/entry-tools.ts`, `app/src/core/types.ts`, `app/src/storage/`, `app/src/components/Layout/MetadataPanel.tsx`
 - 関連仕様: [01_データモデルと項目スキーマ仕様](./01_データモデルと項目スキーマ仕様.md), [04_プロジェクト構造とnovelaide併用仕様](./04_プロジェクト構造とnovelaide併用仕様.md), [05_項目ページ描画とfrontmatter変換仕様](./05_項目ページ描画とfrontmatter変換仕様.md)
 
 ---
@@ -179,6 +179,16 @@ export interface EntryChangeProposal {
 - `proposeUpsertRelation(project, entryId, relation, options)` / `proposeRemoveRelation(project, entryId, target, options)`: `relations` 配列に対する構造化操作。
 - `proposeUpdatePlaceGeo(project, entryId, geo, options)`: 地図ビューのピン移動・固定操作向けの特化ツール。
 - `applyEntryProposal(storage, project, proposal)`: `validationErrors.length === 0` かつ `!proposal.blockedByPin` の場合のみ `writeEntryDocument`（ID 変更時は旧ファイル削除含む）で永続化する。
+
+### 5.3 右ペイン「メタデータパネル（ハイブリッド構成）」との接続
+
+`v0.5.0` では、本ツール層の最初の UI 消費者として右ペインに `MetadataPanel` を配置する。スキーマの今後の進化に柔軟に対応するため、**ハイブリッド構成** を採用する。
+
+- **構造化サマリー＋クイック保護トグル**:
+  - 選択中項目の基本情報・フォルダー継承元・タグ・場所／時間／場／関係・未知キー（`novelaide` 互換保持）を俯瞰表示する。
+  - `canon.pinned`（正史固定）・`canon.publishable`（公開可否）・`place.geo.pinned`（座標ピン固定）を `proposeUpdateMetadata` → `applyEntryProposal` 経由で本文を触らずワンクリック切替できる。
+- **プレーン YAML 編集部（frontmatter 専用・リアルタイム検証付き）**:
+  - 現在の `rawFrontmatter` をプレーンな YAML テキストとして編集し、リアルタイムに YAML パース＋フォルダー継承＋Zod スキーマ検証を行ったうえで、ツール層経由で **本文（`body`）を一切変更せずに frontmatter のみ適用** できる。
 
 ---
 
