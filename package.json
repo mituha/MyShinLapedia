@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "novelaid-ruby": "^0.3.0",
     "yaml": "^2.8.4",
     "zod": "^4.6.7"
   },

@@ -4,6 +4,7 @@ import {
   entryFrontmatterSchema,
   isEntryFrontmatterCandidate,
   normalizeEntryId,
+  validateRubyNotationBaseTexts,
   type EntryFrontmatter,
 } from './entry.js';
 import { eventFileSchema, type EventFile } from './event.js';
@@ -326,6 +327,17 @@ export function validateProjectData(input: ProjectValidationInput): ProjectValid
         body: entry.body,
         inheritedFromDir: inherited.inheritedFromDir,
       });
+
+      // ルビ記法の親文字一致検証（Issue #2 / ShinLapedia#419 準拠）
+      for (const msg of validateRubyNotationBaseTexts(parsed.data, entry.body)) {
+        errors.push({
+          severity: 'error',
+          code: 'RUBY_BASE_MISMATCH',
+          file: relPath,
+          entryId: parsed.data.id,
+          message: msg,
+        });
+      }
 
       // 移動時のカテゴリ不一致通知（項目明示カテゴリは自動改変せず info 通知）
       if (
