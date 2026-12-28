@@ -1,7 +1,7 @@
 {
   "name": "my-shinlapedia",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,8 +17,8 @@
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "mermaid": "^13.0.0",
-    "novelaid-markdown": "^0.13.1",
-    "novelaidraw-react": "^0.24.1",
+    "novelaid-markdown": "^0.13.2",
+    "novelaidraw-react": "^0.24.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-map-gl": "^8.2.0",
