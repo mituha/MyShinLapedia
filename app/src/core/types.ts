@@ -1,5 +1,6 @@
 import type {
   EntryFrontmatter,
+  EntryRubyAnalysis,
   FolderConfig,
   ProjectValidationResult,
   RootShinlapediaConfig,
@@ -78,6 +79,8 @@ export interface LoadedEntry {
   body: string;
   /** フォルダー継承と互換補完・Zod 検証を通過した frontmatter（エラー時は null） */
   frontmatter: EntryFrontmatter | null;
+  /** ルビ解析結果（Tauri 実行時は Rust 優先、非 Tauri は Pure TS フォールバック） */
+  rubyAnalysis: EntryRubyAnalysis;
   /** 継承に効いたフォルダー相対パス（未継承なら null） */
   inheritedFromDir: string | null;
   /** パースまたはスキーマ検証エラー一覧 */

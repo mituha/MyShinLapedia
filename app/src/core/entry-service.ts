@@ -1,5 +1,6 @@
 import YAML from 'yaml';
 import {
+  analyzeEntryRubyTs,
   applyFolderDefaultsAndNormalize,
   entryFrontmatterSchema,
   extractReferences,
@@ -14,6 +15,7 @@ import {
   resolveTargetFolderForCategory,
   SHINLAPEDIA_CONFIG_FILE,
   validateProjectData,
+  validateRubyNotationBaseTexts,
   type CanonStatus,
   type EntryCategory,
   type FolderConfig,
@@ -125,6 +127,7 @@ export function buildLoadedProject(snapshot: ProjectSnapshotData): LoadedProject
         rawFrontmatter: null,
         body: parsed.body,
         frontmatter: null,
+        rubyAnalysis: analyzeEntryRubyTs(fallbackId, null, parsed.body),
         inheritedFromDir: null,
         errors: [parsed.parseError ?? 'frontmatter が不正です'],
       });
@@ -156,6 +159,7 @@ export function buildLoadedProject(snapshot: ProjectSnapshotData): LoadedProject
         rawFrontmatter: parsed.frontmatter,
         body: parsed.body,
         frontmatter: null,
+        rubyAnalysis: analyzeEntryRubyTs(rawId, null, parsed.body),
         inheritedFromDir: inherited.inheritedFromDir,
         errors: zodRes.error.issues.map(
           (i) => `${i.path.length > 0 ? `${i.path.join('.')}: ` : ''}${i.message}`,
@@ -172,8 +176,9 @@ export function buildLoadedProject(snapshot: ProjectSnapshotData): LoadedProject
         rawFrontmatter: parsed.frontmatter,
         body: parsed.body,
         frontmatter: zodRes.data,
+        rubyAnalysis: analyzeEntryRubyTs(zodRes.data.id, zodRes.data, parsed.body),
         inheritedFromDir: inherited.inheritedFromDir,
-        errors: [],
+        errors: validateRubyNotationBaseTexts(zodRes.data, parsed.body),
       });
     }
   }
@@ -241,7 +246,7 @@ export function filterEntries(
         entry.id,
         entry.lemma,
         entry.relativePath,
-        fm?.reading ?? '',
+        ...entry.rubyAnalysis.plainReadings,
         fm?.summary ?? '',
         ...(fm?.tags ?? []),
         ...(fm?.synonyms ?? []),
@@ -484,11 +489,12 @@ export function validateSingleEntryMarkdown(
     };
   }
 
+  const rubyErrors = validateRubyNotationBaseTexts(zodRes.data, parsed.body);
   return {
-    valid: true,
+    valid: rubyErrors.length === 0,
     frontmatter: zodRes.data,
     body: parsed.body,
-    errors: [],
+    errors: rubyErrors,
     targetId: zodRes.data.id,
     targetFileName: `${zodRes.data.id}.md`,
   };

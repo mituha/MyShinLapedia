@@ -4,6 +4,7 @@ import {
   normalizeEntryId,
   normalizeRelativePath,
   resolveInheritedFolderDefaults,
+  validateRubyNotationBaseTexts,
   type EntryRelation,
   type PlaceGeo,
 } from '@schema';
@@ -95,6 +96,9 @@ function validatePayloadForProject(
     }
   } else {
     resolvedId = res.data.id;
+    for (const msg of validateRubyNotationBaseTexts(res.data, payload.body)) {
+      errors.push(msg);
+    }
   }
 
   // 重複 ID チェック

@@ -22,6 +22,7 @@ import {
   personProfileRows,
   RELATION_TYPE_LABELS,
   resolveEntryFields,
+  stripDuplicateHeading,
   type CalendarDef,
   type RootShinlapediaConfig,
 } from '@schema';
@@ -75,10 +76,10 @@ export function EntryViewer({
     [worldConfig],
   );
 
-  const preprocessedBody = useMemo(
-    () => preprocessWikiLinks(entry.body, existingIds),
-    [entry.body, existingIds],
-  );
+  const preprocessedBody = useMemo(() => {
+    const bodyWithoutDupH1 = stripDuplicateHeading(entry.body, entry.lemma);
+    return preprocessWikiLinks(bodyWithoutDupH1, existingIds);
+  }, [entry.body, entry.lemma, existingIds]);
 
   const profileRows = useMemo(() => personProfileRows(fm?.profile), [fm?.profile]);
 
@@ -174,8 +175,23 @@ export function EntryViewer({
         </nav>
 
         <header className="entry-header">
-          {fm?.reading && <p className="entry-reading">{fm.reading}</p>}
-          <h1 className="entry-lemma">{entry.lemma}</h1>
+          {!entry.rubyAnalysis.primaryRubyHtml && entry.rubyAnalysis.primaryReading && (
+            <p className="entry-reading">{entry.rubyAnalysis.primaryReading}</p>
+          )}
+          {entry.rubyAnalysis.primaryRubyHtml ? (
+            <h1
+              className="entry-lemma entry-lemma-ruby"
+              dangerouslySetInnerHTML={{ __html: entry.rubyAnalysis.primaryRubyHtml }}
+            />
+          ) : (
+            <h1 className="entry-lemma">{entry.lemma}</h1>
+          )}
+          {entry.rubyAnalysis.altReadings.length > 0 && (
+            <p className="entry-alt-readings">
+              <span className="entry-alt-readings-label">別読み:</span>{' '}
+              {entry.rubyAnalysis.altReadings.join(' / ')}
+            </p>
+          )}
 
           <div className="entry-meta-row">
             {fm?.category && <span className="category-badge">{fm.category}</span>}

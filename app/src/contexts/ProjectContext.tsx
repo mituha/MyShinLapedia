@@ -11,6 +11,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import packageJson from '../../package.json';
 import { buildLoadedProject } from '../core/entry-service';
+import { hydrateProjectRubyAnalysis } from '../core/ruby-runtime';
 import {
   extractProjectFolderName,
   isSameProjectPath,
@@ -199,7 +200,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setLoadError(null);
       try {
         const snapshot = await storage.loadSnapshot(workspacePath, settingsRootPath);
-        const loaded = buildLoadedProject(snapshot);
+        const loaded = await hydrateProjectRubyAnalysis(buildLoadedProject(snapshot));
         setActiveStorage(storage);
         setProject(loaded);
         setIsLauncherOpen(false);

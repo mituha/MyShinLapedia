@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Columns2, Eye, FileCode2, RotateCcw, Save } from 'lucide-react';
-import type { FolderConfig, RootShinlapediaConfig } from '@schema';
+import { analyzeEntryRubyTs, type FolderConfig, type RootShinlapediaConfig } from '@schema';
 import { useSettings } from '../contexts/SettingsContext';
 import { validateSingleEntryMarkdown } from '../core/entry-service';
 import type { EffectiveTheme } from '../core/settings/types';
@@ -110,16 +110,18 @@ export function EntryWorkspace({
     if (!isDirty) return entry;
     const nextFileName = liveValidation.targetFileName ?? entry.fileName;
     const nextRelPath = entry.folderPath ? `${entry.folderPath}/${nextFileName}` : nextFileName;
+    const nextId = liveValidation.targetId ?? entry.id;
     return {
       relativePath: nextRelPath,
       folderPath: entry.folderPath,
       fileName: nextFileName,
-      id: liveValidation.targetId ?? entry.id,
+      id: nextId,
       lemma: liveValidation.frontmatter?.lemma ?? entry.lemma,
       raw: draftRaw,
       rawFrontmatter: entry.rawFrontmatter,
       body: liveValidation.body,
       frontmatter: liveValidation.frontmatter,
+      rubyAnalysis: analyzeEntryRubyTs(nextId, liveValidation.frontmatter, liveValidation.body),
       inheritedFromDir: entry.inheritedFromDir,
       errors: liveValidation.errors,
     };

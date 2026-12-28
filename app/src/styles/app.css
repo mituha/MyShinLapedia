@@ -1467,3 +1467,35 @@ a[href^="shinlapedia-missing:"] {
   align-items: center;
   gap: 0.35rem;
 }
+
+
+/* =========================
+ * 見出し漢字別ルビ表示・別読み（Issue #2 / ShinLapedia#419 準拠）
+ * ========================= */
+.entry-lemma-ruby {
+  line-height: 1.65;
+  padding-top: 0.15rem;
+}
+
+.entry-lemma-ruby ruby {
+  ruby-align: center;
+}
+
+.entry-lemma-ruby rt {
+  font-family: var(--font-sans);
+  font-size: 0.42em;
+  font-weight: 400;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+}
+
+.entry-alt-readings {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.entry-alt-readings-label {
+  font-weight: 600;
+  color: var(--text-secondary, var(--text-muted));
+}

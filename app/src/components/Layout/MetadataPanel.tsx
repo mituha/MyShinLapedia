@@ -36,6 +36,7 @@ import type { LoadedEntry, LoadedProject } from '../../core/types';
 const KNOWN_FRONTMATTER_KEYS = new Set([
   'id',
   'lemma',
+  'ruby',
   'reading',
   'title',
   'name',

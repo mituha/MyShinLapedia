@@ -89,7 +89,9 @@ export function EntrySidebar({
               {CANON_STATUS_LABELS[canonStatus]}
             </span>
           )}
-          {fm?.reading && <span>{fm.reading}</span>}
+          {entry.rubyAnalysis.primaryReading && (
+            <span>{entry.rubyAnalysis.primaryReading}</span>
+          )}
         </div>
       </button>
     );
