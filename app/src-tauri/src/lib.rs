@@ -1,4 +1,5 @@
 mod project;
+mod ruby;
 mod settings;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -17,6 +18,7 @@ pub fn run() {
             project::list_novel_sources,
             project::read_novel_source,
             project::resolve_sample_world_path,
+            ruby::analyze_entries_ruby,
             settings::load_settings,
             settings::save_settings,
             settings::reset_settings,
